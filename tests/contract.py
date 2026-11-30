@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The public tool interface, as MCP clients see it. Used by test_api_contract.py.
 
 Run `uv run python -m tests.contract > tests/api_contract.json` to update the snapshot – only on purpose,

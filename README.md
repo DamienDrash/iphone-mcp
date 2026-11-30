@@ -14,13 +14,15 @@
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/damiendrash/iphone-mcp)
 [![MCP Badge](https://lobehub.com/badge/mcp/damiendrash-iphone-mcp)](https://lobehub.com/mcp/damiendrash-iphone-mcp)
 [![Mentioned in Awesome MCP Servers](https://awesome.re/mentioned-badge.svg)](https://github.com/TensorBlock/awesome-mcp-servers/blob/main/docs/operating-system--command-line.md)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/DamienDrash/iphone-mcp/badge)](https://scorecard.dev/viewer/?uri=github.com/DamienDrash/iphone-mcp)
+[![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-22d3ee)](docs/LICENSING.md)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0b1020)](#-linux--windows)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/DamienDrash)
 
 **An [MCP](https://modelcontextprotocol.io) server that gives Claude Code, OpenAI Codex and any other MCP client<br>eyes and hands on a real, physical iPhone – over a cable or Wi-Fi.**
 
-[Quick start](#-quick-start) · [Tools](#-tools) · [Wi-Fi](#-wi-fi) · [Linux & Windows](#-linux--windows) · [Reliability](#-reliability) · [Safety](#-safety) · [Troubleshooting](#-troubleshooting) · [Sponsor ❤](#-support-the-project)
+[Quick start](#-quick-start) · [Tools](#-tools) · [Wi-Fi](#-wi-fi) · [Linux & Windows](#-linux--windows) · [Reliability](#-reliability) · [Safety](#-safety) · [Teams & companies](#-teams--companies) · [Troubleshooting](#-troubleshooting) · [Sponsor ❤](#-support-the-project)
 
 </div>
 
@@ -248,8 +250,11 @@ authentication, so anyone reaching it controls the phone. Only `iphone-mcp serve
 and only through a tunnel or private network. `--host 0.0.0.0` makes it listen on every network the computer
 is in; use it only inside a network you trust.
 
-Every tool call is logged with time, tool name and client address to `remote.log` in the log folder (no
-arguments, so no typed text and no screenshots), as are rejected requests.
+Every tool call is logged as one JSON line with time, tool name and client address to `remote.log` in the log
+folder (no arguments, so no typed text and no screenshots), as are rejected requests; the file is rotated by
+size. After 10 failed sign-ins in a minute an address is blocked for the rest of that minute, and `GET /healthz`
+answers without a token for uptime checks. For teams, remote mode can use company sign-in (OAuth) instead of
+the shared token – see [Teams & companies](#-teams--companies).
 
 ## 🐧 Linux & Windows
 
@@ -342,6 +347,10 @@ Reports are welcome.
 | `IPHONE_MCP_TEAM_ID` · `IPHONE_MCP_BUNDLE_ID` | Signing team and bundle ID for `setup` |
 | `IPHONE_MCP_RUNNER_BUNDLE_ID` | Bundle ID of an installed WebDriverAgent runner (no-Xcode launch) |
 | `IPHONE_MCP_TOKEN` | Access token for `serve --http` (at least 16 characters); without it one is generated and stored |
+| `IPHONE_MCP_POLICY` | Optional admin policy file that limits apps and tools ([docs/enterprise.md](docs/enterprise.md#admin-policy)) |
+| `IPHONE_MCP_RATE_LIMIT` | Requests per minute per client in `serve --http` (default 300, `0` = off) |
+| `IPHONE_MCP_AUDIT_MAX_MB` · `IPHONE_MCP_AUDIT_BACKUPS` | Rotation of the remote audit log (default 10 MB, 5 files) |
+| `IPHONE_MCP_OAUTH_ISSUER` · `…_AUDIENCE` · `…_SCOPES` · `IPHONE_MCP_PUBLIC_URL` | Optional company sign-in for `serve --http` ([docs/enterprise.md](docs/enterprise.md#company-sign-in-oauth)) |
 | `IPHONE_MCP_WDA_REF` | WebDriverAgent release to build or download (default: a tested one) |
 
 iphone-mcp writes files only to these places, never to your project:
@@ -385,6 +394,25 @@ This gives an AI agent hands on your real phone, with your accounts, messages an
 
 See [SECURITY.md](SECURITY.md) for how to report vulnerabilities.
 
+## 🏢 Teams & companies
+
+Everything here is **optional** – for personal use you need none of it. Details in
+**[docs/enterprise.md](docs/enterprise.md)**.
+
+- **Admin policy:** a small file pins the agent to your own apps (by bundle ID), switches tools off, or allows
+  only looking – e.g. “the agent may only test our TestFlight build”. Enforced by the server, fail-closed.
+- **Company sign-in:** remote mode can accept sign-ins from Microsoft Entra ID, Okta, Google or any OpenID
+  Connect provider instead of one shared token (OAuth 2.1, as the MCP specification describes). Each person
+  appears by name in the audit log.
+- **Audit log for your SIEM:** JSON lines, rotated, never with typed text or screenshots; rate limits and a
+  health check for monitoring.
+- **Managed iPhones (MDM):** what to allow on supervised devices and how to sign WebDriverAgent with your
+  company's Apple Developer team.
+- **Licence:** GPL-3.0 – internal use, including with proprietary apps and agents, creates no obligations
+  ([docs/LICENSING.md](docs/LICENSING.md)).
+- **Governance:** response times, decision making and how to become a maintainer – companies that rely on
+  iphone-mcp are welcome to join ([GOVERNANCE.md](GOVERNANCE.md)).
+
 ## 🩺 Troubleshooting
 
 | Symptom | Fix |
@@ -407,6 +435,8 @@ Issues and pull requests are welcome – see [CONTRIBUTING.md](CONTRIBUTING.md) 
 - **Have a Windows PC, an iPhone on iOS 17/18, or Linux with USB?** Run `iphone-mcp selftest` and send a
   [compatibility report](https://github.com/DamienDrash/iphone-mcp/issues/new?template=compatibility_report.yml) – that is the most useful help right now.
 - **Found a security problem?** Report it [privately](https://github.com/DamienDrash/iphone-mcp/security/advisories/new), not as an issue.
+- **Want to help maintain it?** Maintainers are welcome – as individuals or on behalf of a company. See
+  [GOVERNANCE.md](GOVERNANCE.md#becoming-a-maintainer).
 
 Run the checks with:
 
@@ -428,7 +458,7 @@ A ⭐ on GitHub helps too – it makes iphone-mcp easier for others to find.
 
 ## 📄 License & credits
 
-[GPL-3.0-or-later](LICENSE). The GPL follows from [pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which iphone-mcp builds on.
+[GPL-3.0-or-later](LICENSE). The GPL follows from [pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which iphone-mcp builds on. Using it inside a company – also with proprietary apps, agents and CI – creates no obligations; see the [licensing FAQ](docs/LICENSING.md). Every file carries an SPDX licence header ([REUSE](https://reuse.software)-compliant).
 
 [WebDriverAgent](https://github.com/appium/WebDriverAgent) (BSD-3-Clause, © Meta Platforms and Appium contributors) is downloaded and built or installed on your own machine; it is not redistributed here.
 

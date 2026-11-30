@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Where iphone-mcp keeps its config, build output and logs (never inside the repo)."""
 
 from __future__ import annotations

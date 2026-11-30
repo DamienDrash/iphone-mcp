@@ -49,6 +49,12 @@ or drive the server from any MCP client with `uv --directory /path/to/iphone-mcp
 5. Open the pull request and fill in the template, including whether you tested on a real iPhone.
    CI runs the same checks on macOS, Linux and Windows with Python 3.11–3.13.
 6. The maintainer reviews, may ask for changes, and squash-merges. Releases are cut separately.
+   New source files start with the two SPDX header lines used in the existing files (CI checks this).
+
+## Becoming a maintainer
+
+Help with reviews, triage and releases is very welcome – from individuals and from companies that use
+iphone-mcp. How it works and what to expect: [GOVERNANCE.md](GOVERNANCE.md#becoming-a-maintainer).
 
 ## Security
 

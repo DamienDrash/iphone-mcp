@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """`iphone-mcp setup`: download, sign and build WebDriverAgent for your iPhone (macOS + Xcode)."""
 
 from __future__ import annotations
