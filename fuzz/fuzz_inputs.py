@@ -8,7 +8,7 @@ The property-based tests in tests/test_fuzz.py check the same code on every test
 it with coverage feedback and runs for a fixed time in CI (Linux, see .github/workflows/ci.yml):
 
     uv sync --group fuzz          # Linux x86_64, Python 3.12+
-    uv run python fuzz/fuzz_inputs.py -max_total_time=60
+    uv run --no-sync python fuzz/fuzz_inputs.py -max_total_time=60
 
 Any exception other than the documented ones is a finding and stops the run with a reproducer file.
 """
