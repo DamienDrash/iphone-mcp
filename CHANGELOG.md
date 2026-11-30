@@ -26,6 +26,12 @@ Optional features for teams and companies – nothing changes for personal use. 
   verify with `gh attestation verify <file> --repo DamienDrash/iphone-mcp`.
 - Property-based fuzz tests (Hypothesis) for everything that reads outside input; CI audits the workflows with
   zizmor.
+- Coverage-guided fuzzing with [Atheris](https://github.com/google/atheris) (`fuzz/fuzz_inputs.py`) runs in
+  CI on every change.
+- Documentation: [architecture](docs/architecture.md), [security requirements and assurance
+  case](docs/security-assurance.md), public [roadmap](docs/roadmap.md), how vulnerability reports are handled
+  and how to verify releases ([SECURITY.md](SECURITY.md)), coding style ([CONTRIBUTING.md](CONTRIBUTING.md))
+  and role responsibilities ([GOVERNANCE.md](GOVERNANCE.md)).
 - Document the iOS automation banner and how to end a lingering WebDriverAgent session (thanks, Daytonrad –
   #20).
 
@@ -34,6 +40,11 @@ Optional features for teams and companies – nothing changes for personal use. 
 - The remote audit log `remote.log` is now JSON lines (one object per event) and rotated by size
   (`IPHONE_MCP_AUDIT_MAX_MB`, `IPHONE_MCP_AUDIT_BACKUPS`). Tools that parse the old text lines need updating.
 - `pyjwt[crypto]` is now a direct dependency (it was already installed through `mcp`).
+
+### Fixed
+
+- Remote mode: a request body with extremely deeply nested JSON no longer ends the request with an unhandled
+  `RecursionError` while the audit log reads the tool names (found while adding fuzzing).
 
 ## 1.1.1 – 2026-11-26 · project housekeeping
 

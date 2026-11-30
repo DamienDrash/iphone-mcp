@@ -10,5 +10,7 @@ vendor/
 .DS_Store
 
 # local project tracking (Leitstand)
-ROADMAP.md
-PO-STATUS.md
+/ROADMAP.md
+/PO-STATUS.md
+.coverage
+coverage.xml

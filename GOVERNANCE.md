@@ -5,11 +5,13 @@ an answer, and how you – or your company – can become a maintainer.
 
 ## Roles
 
-| Role | Who | Can |
-|---|---|---|
-| **Lead maintainer** | Damien Frigewski ([@DamienDrash](https://github.com/DamienDrash)) | Merge, release, manage the repository, PyPI and the MCP Registry entry, handle security reports |
-| **Maintainers** | none yet – [apply](#becoming-a-maintainer) | Review and merge pull requests, triage issues, help with releases |
-| **Contributors** | everyone who opens an issue, a pull request or a compatibility report | Propose changes; every merged contribution is credited in the changelog |
+| Role | Who | Can | Responsibilities |
+|---|---|---|---|
+| **Lead maintainer** | Damien Frigewski ([@DamienDrash](https://github.com/DamienDrash)) | Merge, release, manage the repository, PyPI and the MCP Registry entry, handle security reports | Answer within the [response times](#response-times); handle vulnerability reports as described in [SECURITY.md](SECURITY.md); cut releases and keep the CHANGELOG; keep dependencies and CI healthy; keep the documentation in line with the current release; onboard new maintainers |
+| **Maintainers** | none yet – [apply](#becoming-a-maintainer) | Review and merge pull requests, triage issues, help with releases | Review pull requests against [CONTRIBUTING.md](CONTRIBUTING.md) (tests, style, safety rules, public interface); triage and label issues; follow the Code of Conduct and enforce it in the spaces they moderate |
+| **Contributors** | everyone who opens an issue, a pull request or a compatibility report | Propose changes; every merged contribution is credited in the changelog | Follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md); add tests for new behaviour; report vulnerabilities privately |
+
+Everyone with write access to the repository or PyPI must use two-factor authentication.
 
 ## How decisions are made
 
