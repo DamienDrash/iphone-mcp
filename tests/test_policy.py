@@ -14,7 +14,7 @@ ALL = {t.name for t in asyncio.run(server.mcp.list_tools())}
 
 def write(tmp_path: Path, text: str, name: str = "policy.toml") -> Path:
     f = tmp_path / name
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     return f
 
 

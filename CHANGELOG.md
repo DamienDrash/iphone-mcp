@@ -22,6 +22,10 @@ Optional features for teams and companies – nothing changes for personal use. 
   companies), [licensing FAQ](docs/LICENSING.md), managed iPhones (MDM), data flow and threat model.
 - Every file carries an SPDX licence header; the repository is REUSE-compliant and CI checks it.
 - OpenSSF Scorecard runs weekly and on every push to `main`.
+- Releases attach the packages, `SHA256SUMS` and a signed SLSA build provenance (`*.intoto.jsonl`, Sigstore);
+  verify with `gh attestation verify <file> --repo DamienDrash/iphone-mcp`.
+- Property-based fuzz tests (Hypothesis) for everything that reads outside input; CI audits the workflows with
+  zizmor.
 - Document the iOS automation banner and how to end a lingering WebDriverAgent session (thanks, Daytonrad –
   #20).
 
