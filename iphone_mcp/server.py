@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """MCP server: control a real iPhone over USB or Wi-Fi through WebDriverAgent."""
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from PIL import Image as PILImage
 from pydantic import Field
 
 from . import paths
+from . import policy as _policy
 from .connection import Connection
 from .wda import WDAClient, WDAConnectionError, WDAError
 
@@ -108,6 +111,15 @@ LOCKED_NOTE = (
 
 async def _wda() -> WDAClient:
     return await conn.get()
+
+
+POLICY: _policy.Policy | None = None  # optional admin policy, set by apply_policy() at startup
+
+
+async def _guard(tool: str, w: WDAClient) -> None:
+    """With an app allow-list, act only while an allowed app is in front (raises PolicyDenied)."""
+    if POLICY and POLICY.allowed_apps and tool in _policy.IN_APP_TOOLS:
+        POLICY.check_foreground(tool, str((await w.active_app()).get("bundleId", "")))
 
 
 async def _lock_note(w: WDAClient) -> str:
@@ -456,6 +468,7 @@ async def iphone_tap(
     look again (or call iphone_wait_for) before the next step."""
     try:
         w = await _wda()
+        await _guard("iphone_tap", w)
         if gesture == "double":
             await w.double_tap(x, y)
             done = "Double-tapped"
@@ -494,6 +507,7 @@ async def iphone_tap_text(
     there are so you can pick another with `index`. Like a finger tap, the effect depends on the element."""
     try:
         w = await _wda()
+        await _guard("iphone_tap_text", w)
         hits = await _visible_matches(w, text, exact)
         if not hits:
             return f"No visible element matching “{text}”; nothing was tapped." + await _lock_note(w)
@@ -551,6 +565,7 @@ async def iphone_swipe(
     top edge trigger iOS system gestures too."""
     try:
         w = await _wda()
+        await _guard("iphone_swipe", w)
         if system:
             sx1, sy1, sx2, sy2, ms, hold = system_swipe(system, await w.window_size())
             # iOS sometimes ignores the edge swipe (often right after a panel was closed), so Control
@@ -604,6 +619,7 @@ async def iphone_scroll(
     iphone_swipe."""
     try:
         w = await _wda()
+        await _guard("iphone_scroll", w)
         await w.swipe(*scroll_vector(direction, amount, await w.window_size()), 400)
         return f"Scrolled {direction}." + await _lock_note(w)
     except WDAError as e:
@@ -638,6 +654,7 @@ async def iphone_pinch(
     gestures are covered by iphone_tap, iphone_swipe and iphone_scroll."""
     try:
         w = await _wda()
+        await _guard("iphone_pinch", w)
         sw, sh = await w.window_size()
         cx, cy = (x if x is not None else sw / 2), (y if y is not None else sh / 2)
         await w.pinch(cx, cy, scale, rotation=rotation)
@@ -669,6 +686,7 @@ async def iphone_type(
     use it for passwords or passcodes – ask the user to enter those."""
     try:
         w = await _wda()
+        await _guard("iphone_type", w)
         done = []
         if replace:
             eid = await w.active_element()
@@ -815,6 +833,8 @@ async def iphone_launch_app(app: APP) -> str:
     via iphone_swipe(system='control_center'); ask the user before changing account or security settings."""
     try:
         bid = await resolve_app(app)
+        if POLICY:
+            POLICY.check_app(bid)
         w = await _wda()
         await w.launch_app(bid)
         return f"Launched {bid}." + await _lock_note(w)
@@ -831,6 +851,8 @@ async def iphone_close_app(app: APP) -> str:
     example a half-written message) can be lost, so prefer iphone_press_button('home') to just leave it."""
     try:
         bid = await resolve_app(app)
+        if POLICY:
+            POLICY.check_app(bid)
         await (await _wda()).terminate_app(bid)
         return f"Terminated {bid}."
     except WDAError as e:
@@ -854,11 +876,26 @@ async def iphone_open_url(
     mailto: or payment schemes start real actions or drafts on the phone – ask the user first. iOS may show
     a confirmation dialog; check with iphone_ui_tree afterwards."""
     try:
+        if POLICY:
+            POLICY.check_url(url)
         w = await _wda()
         await w.open_url(url)
         return f"Opened {url}." + await _lock_note(w)
     except WDAError as e:
         return _err(e)
+
+
+def apply_policy() -> str | None:
+    """Load the optional admin policy and remove the tools it switches off. Returns a summary, or None
+    without a policy. Raises policy.PolicyError for an invalid file: the server must not start then."""
+    global POLICY
+    names = {t.name for t in asyncio.run(mcp.list_tools())}
+    POLICY = _policy.load(known_tools=names)
+    if POLICY is None:
+        return None
+    for name in sorted(POLICY.hidden_tools(names)):
+        mcp.remove_tool(name)
+    return POLICY.summary()
 
 
 def _cleanup_on_exit() -> None:
@@ -877,6 +914,12 @@ def _cleanup_on_exit() -> None:
 
 
 def serve() -> None:
+    try:
+        if summary := apply_policy():
+            print(summary, file=sys.stderr)
+    except _policy.PolicyError as e:
+        print(f"iphone-mcp: not starting – {e}", file=sys.stderr)
+        sys.exit(2)
     paths.register_client(os.getpid(), conn.udid)
     # Clients usually end a stdio server by closing stdin or with SIGTERM; both must run the cleanup.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))

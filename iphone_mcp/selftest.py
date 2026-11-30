@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """`iphone-mcp selftest`: exercise the tools on the real iPhone with harmless actions.
 
 It only reads the screen, opens the Settings app, scrolls, opens "General" and goes back. It uses Apple's

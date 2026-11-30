@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Guards the public interface: renaming a tool, removing or retyping a parameter, or making an optional
 parameter required breaks existing agents and prompts. If this test fails on purpose, update the snapshot
 (see tests/contract.py), add a CHANGELOG entry and bump the version as described in README "Versioning"."""

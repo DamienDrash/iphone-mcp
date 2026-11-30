@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Command line: `iphone-mcp [serve [--http]|setup|doctor|selftest|start|stop]`."""
 
 from __future__ import annotations
@@ -72,6 +74,14 @@ def _doctor() -> int:
         line(True, f"This config controls {conn.udid} (from {conn.udid_source})")
     if len(configured) > 1 and not os.environ.get("IPHONE_MCP_UDID"):
         line(None, f"{len(configured)} iPhones set up: give each MCP server its own IPHONE_MCP_UDID")
+
+    from . import policy
+
+    try:
+        active = policy.load()
+        line(None, active.summary() if active else "No admin policy (all tools allowed – the default)")
+    except policy.PolicyError as e:
+        line(False, f"Admin policy invalid, the server will not start: {e}")
 
     cfg = paths.wda_config(conn.udid)
     launcher = conn.launcher

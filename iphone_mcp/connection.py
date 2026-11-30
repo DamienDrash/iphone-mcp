@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Finding and keeping a connection to WebDriverAgent on the iPhone.
 
 Order of attempts:

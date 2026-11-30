@@ -2,7 +2,34 @@
 
 ## Unreleased
 
-- Document the iOS automation banner and how to end a lingering WebDriverAgent session.
+Optional features for teams and companies – nothing changes for personal use. Details in
+[docs/enterprise.md](docs/enterprise.md).
+
+### Added
+
+- **Admin policy** (optional): a `policy.toml` / `policy.json` file (`IPHONE_MCP_POLICY` or
+  `~/.config/iphone-mcp/policy.toml`) limits the agent to allowed apps (`allowed_apps`), switches tools off
+  (`deny_tools`), allows only looking (`read_only`) or limits `iphone_open_url` to URL prefixes
+  (`allowed_urls`). Enforced by the server; an invalid file stops it (fail closed). `iphone-mcp doctor` shows
+  the active policy.
+- **Company sign-in for remote mode** (optional): with `IPHONE_MCP_OAUTH_ISSUER`, `…_AUDIENCE` and
+  `IPHONE_MCP_PUBLIC_URL`, `serve --http` accepts OAuth 2.1 / OpenID Connect access tokens (Entra ID, Okta,
+  Google, …) instead of the shared token, publishes the MCP protected-resource metadata, and logs who called
+  each tool.
+- **Remote mode hardening:** rate limit per client (`IPHONE_MCP_RATE_LIMIT`, default 300/min); an address is
+  blocked for a minute after 10 failed sign-ins; `GET /healthz` for uptime checks.
+- Documentation: [GOVERNANCE.md](GOVERNANCE.md) (response times, decisions, becoming a maintainer – also for
+  companies), [licensing FAQ](docs/LICENSING.md), managed iPhones (MDM), data flow and threat model.
+- Every file carries an SPDX licence header; the repository is REUSE-compliant and CI checks it.
+- OpenSSF Scorecard runs weekly and on every push to `main`.
+- Document the iOS automation banner and how to end a lingering WebDriverAgent session (thanks, Daytonrad –
+  #20).
+
+### Changed
+
+- The remote audit log `remote.log` is now JSON lines (one object per event) and rotated by size
+  (`IPHONE_MCP_AUDIT_MAX_MB`, `IPHONE_MCP_AUDIT_BACKUPS`). Tools that parse the old text lines need updating.
+- `pyjwt[crypto]` is now a direct dependency (it was already installed through `mcp`).
 
 ## 1.1.1 – 2026-11-26 · project housekeeping
 

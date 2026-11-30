@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Launch WebDriverAgent without Xcode, through pymobiledevice3 (macOS, Linux, Windows).
 
 How it works:

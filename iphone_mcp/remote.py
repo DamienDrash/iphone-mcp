@@ -1,4 +1,6 @@
-"""Remote mode: serve the MCP server over Streamable HTTP, guarded by a bearer token.
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Remote mode: serve the MCP server over Streamable HTTP, guarded by a bearer token or company sign-in (OAuth).
 
 For support-style remote control: the computer next to the iPhone runs `iphone-mcp serve --http`, and an
 agent elsewhere connects to it through a private network (Tailscale) or a tunnel (Cloudflare Tunnel).
@@ -15,18 +17,32 @@ import logging
 import os
 import secrets
 import sys
+import time
+from collections import deque
 from collections.abc import Awaitable, Callable, MutableMapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from mcp.server.auth.provider import TokenVerifier
+from mcp.server.auth.routes import build_resource_metadata_url
+from pydantic import AnyHttpUrl
+
 from . import paths
+from .oauth import OAuthConfig
 
 TOKEN_ENV = "IPHONE_MCP_TOKEN"
 TOKEN_FILE = paths.CONFIG_DIR / "http-token"
 AUDIT_LOG = paths.LOG_DIR / "remote.log"
 MIN_TOKEN_LENGTH = 16
 MAX_BODY = 4 * 1024 * 1024  # a tools/call request is tiny; anything bigger is not read for the audit log
+HEALTH_PATH = "/healthz"
+TUNNEL_HEADERS = (b"tailscale-user-login", b"cf-connecting-ip")
+RATE_LIMIT_ENV = "IPHONE_MCP_RATE_LIMIT"  # requests per minute and person (OAuth) or client address
+DEFAULT_RATE_LIMIT = 300
+MAX_FAILED_LOGINS_PER_MINUTE = 10  # per address, against guessing the token
+AUDIT_MAX_MB_ENV = "IPHONE_MCP_AUDIT_MAX_MB"
+AUDIT_BACKUPS_ENV = "IPHONE_MCP_AUDIT_BACKUPS"
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
@@ -98,47 +114,176 @@ def tool_calls(body: bytes) -> list[str]:
     return names
 
 
-class BearerAuth:
-    """ASGI wrapper: rejects every HTTP request without the right `Authorization: Bearer …` header, and writes
-    one audit line per tool call (time, tool, client – no arguments, so no typed text and no screenshots)."""
+class AuditLog:
+    """One JSON object per line (time, event, tool, user, client – never arguments, so no typed text and no
+    screenshots), rotated by size so it can be shipped to a SIEM without filling the disk."""
 
-    def __init__(self, app: ASGIApp, token: str, log_file: Path) -> None:
-        self.app = app
-        self.token = token.encode()
-        self.log_file = log_file
+    def __init__(self, file: Path) -> None:
+        self.file = file
+        self.max_bytes = max(1, _int_env(AUDIT_MAX_MB_ENV, 10)) * 1024 * 1024
+        self.backups = max(1, _int_env(AUDIT_BACKUPS_ENV, 5))
 
-    def audit(self, event: str, scope: Scope) -> None:
-        line = f"{datetime.now().astimezone().isoformat(timespec='seconds')} {event} client={client_address(scope)}\n"
+    def write(self, event: str, scope: Scope, **fields: Any) -> None:
+        record = {
+            "ts": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+            "event": event,
+            **{k: v for k, v in fields.items() if v is not None},
+            "client": client_address(scope),
+            "path": scope.get("path"),
+        }
+        line = json.dumps(record, ensure_ascii=False) + "\n"
         try:
-            self.log_file.parent.mkdir(parents=True, exist_ok=True)
-            with self.log_file.open("a", encoding="utf-8") as f:
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            if self.file.exists() and self.file.stat().st_size + len(line) > self.max_bytes:
+                self._rotate()
+            fd = os.open(self.file, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
                 f.write(line)
         except OSError:
             pass
 
-    def authorized(self, scope: Scope) -> bool:
+    def _rotate(self) -> None:
+        for i in range(self.backups - 1, 0, -1):
+            older = self.file.with_name(f"{self.file.name}.{i}")
+            if older.exists():
+                older.replace(self.file.with_name(f"{self.file.name}.{i + 1}"))
+        self.file.replace(self.file.with_name(f"{self.file.name}.1"))
+
+
+class RateLimiter:
+    """Sliding one-minute window per key (a person, a token or an address)."""
+
+    def __init__(self, per_minute: int) -> None:
+        self.per_minute = per_minute
+        self.hits: dict[str, deque[float]] = {}
+
+    def _window(self, key: str, now: float) -> deque[float]:
+        window = self.hits.setdefault(key, deque())
+        while window and window[0] <= now - 60:
+            window.popleft()
+        return window
+
+    def full(self, key: str) -> bool:
+        return self.per_minute > 0 and len(self._window(key, time.monotonic())) >= self.per_minute
+
+    def allow(self, key: str) -> bool:
+        if self.per_minute <= 0:
+            return True
+        now = time.monotonic()
+        window = self._window(key, now)
+        if len(window) >= self.per_minute:
+            return False
+        window.append(now)
+        if len(self.hits) > 10_000:  # forget idle keys
+            self.hits = {k: v for k, v in self.hits.items() if v and v[-1] > now - 60}
+        return True
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, "").strip() or default)
+    except ValueError:
+        return default
+
+
+class Gate:
+    """ASGI wrapper in front of the MCP app: health check, sign-in (shared token or company OAuth), rate
+    limits and the audit log."""
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        log_file: Path,
+        *,
+        token: str | None = None,
+        verifier: TokenVerifier | None = None,
+        oauth: OAuthConfig | None = None,
+    ) -> None:
+        if (token is None) == (verifier is None):
+            raise ValueError("give either a token or an OAuth verifier")
+        self.app = app
+        self.token = token.encode() if token else None
+        self.verifier = verifier
+        self.oauth = oauth
+        self.audit_log = AuditLog(log_file)
+        self.limit = RateLimiter(_int_env(RATE_LIMIT_ENV, DEFAULT_RATE_LIMIT))
+        self.failures = RateLimiter(MAX_FAILED_LOGINS_PER_MINUTE)
+
+    def audit(self, event: str, scope: Scope, **fields: Any) -> None:
+        self.audit_log.write(event, scope, **fields)
+
+    async def identify(self, scope: Scope) -> tuple[str | None, str]:
+        """(who, error): the signed-in person or token holder, or None with the reason."""
         scheme, _, given = _header(scope, b"authorization").partition(" ")
-        return scheme.lower() == "bearer" and hmac.compare_digest(given.strip().encode(), self.token)
+        given = given.strip()
+        if scheme.lower() != "bearer" or not given:
+            return None, "missing bearer token"
+        if self.token is not None:
+            return ("token", "") if hmac.compare_digest(given.encode(), self.token) else (None, "wrong token")
+        assert self.verifier is not None
+        access = await self.verifier.verify_token(given)
+        if access is None:
+            return None, "invalid or expired token"
+        missing = [s for s in (self.oauth.scopes if self.oauth else ()) if s not in access.scopes]
+        if missing:
+            return None, f"missing scope {' '.join(missing)}"
+        return str((access.claims or {}).get("name") or access.subject or access.client_id), ""
+
+    async def respond(
+        self, send: Send, status: int, payload: dict, headers: tuple[tuple[bytes, bytes], ...] = ()
+    ) -> None:
+        body = json.dumps(payload).encode()
+        await send(
+            {
+                "type": "http.response.start",
+                "status": status,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                    (b"cache-control", b"no-store"),
+                    *headers,
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+    def challenge(self, error: str) -> tuple[tuple[bytes, bytes], ...]:
+        if self.oauth:
+            metadata = build_resource_metadata_url(AnyHttpUrl(self.oauth.public_url))
+            value = f'Bearer error="invalid_token", error_description="{error}", resource_metadata="{metadata}"'
+        else:
+            value = 'Bearer realm="iphone-mcp"'
+        return ((b"www-authenticate", value.encode()),)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":  # lifespan: starts the session manager
             await self.app(scope, receive, send)
             return
-        if not self.authorized(scope):
-            self.audit(f"rejected path={scope.get('path')}", scope)
-            body = b'{"error":"unauthorized","detail":"missing or wrong bearer token"}'
-            await send(
-                {
-                    "type": "http.response.start",
-                    "status": 401,
-                    "headers": [
-                        (b"content-type", b"application/json"),
-                        (b"content-length", str(len(body)).encode()),
-                        (b"www-authenticate", b'Bearer realm="iphone-mcp"'),
-                    ],
-                }
-            )
-            await send({"type": "http.response.body", "body": body})
+        path = scope.get("path", "")
+        peer = str((scope.get("client") or ("?", 0))[0])
+        # Behind Tailscale Serve or Cloudflare Tunnel every request comes from 127.0.0.1, so the address the
+        # tunnel reports is part of the key; otherwise one stranger's guesses would lock everyone out. Only
+        # headers the tunnel sets itself are used – X-Forwarded-For can be sent by anyone.
+        peer = "|".join([peer, *(v for n in TUNNEL_HEADERS if (v := _header(scope, n)))])
+        if path == HEALTH_PATH and scope.get("method") in ("GET", "HEAD"):
+            await self.respond(send, 200, {"status": "ok"})
+            return
+        if self.oauth and path.startswith("/.well-known/"):  # public metadata that tells clients where to sign in
+            await self.app(scope, receive, send)
+            return
+        if self.failures.full(f"fail:{peer}"):  # checked before the token, so guessing stops here
+            self.audit("blocked", scope, reason="too many failed sign-ins")
+            await self.respond(send, 429, {"error": "too_many_requests"}, ((b"retry-after", b"60"),))
+            return
+        who, error = await self.identify(scope)
+        if who is None:
+            self.failures.allow(f"fail:{peer}")
+            self.audit("rejected", scope, reason=error)
+            await self.respond(send, 401, {"error": "unauthorized", "detail": error}, self.challenge(error))
+            return
+        if not self.limit.allow(f"user:{who}" if self.oauth else f"peer:{peer}"):
+            self.audit("rate_limited", scope, user=who)
+            await self.respond(send, 429, {"error": "too_many_requests"}, ((b"retry-after", b"60"),))
             return
         if scope.get("method") != "POST":
             await self.app(scope, receive, send)
@@ -158,7 +303,7 @@ class BearerAuth:
         body = b"".join(chunks)
         if not more:
             for name in tool_calls(body):
-                self.audit(f"tool={name}", scope)
+                self.audit("tool_call", scope, tool=name, user=who if self.oauth else None)
         replayed = False
 
         async def replay() -> Message:
@@ -171,18 +316,38 @@ class BearerAuth:
         await self.app(scope, replay, send)
 
 
-def build_app(token: str, log_file: Path | None = None) -> ASGIApp:
+def build_app(
+    token: str | None = None,
+    log_file: Path | None = None,
+    *,
+    verifier: TokenVerifier | None = None,
+    oauth: OAuthConfig | None = None,
+) -> ASGIApp:
+    from mcp.server.auth.settings import AuthSettings
     from mcp.server.transport_security import TransportSecuritySettings
 
     from .server import mcp
 
     # DNS-rebinding protection checks the Host header against localhost, which would reject requests that
-    # Tailscale Serve or Cloudflare Tunnel forward with the public host name. The token already stops a
+    # Tailscale Serve or Cloudflare Tunnel forward with the public host name. The sign-in already stops a
     # rebinding attack: a browser on another site cannot send a header it does not know.
-    inner = mcp.streamable_http_app(
-        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
-    )
-    return BearerAuth(inner, token, log_file or AUDIT_LOG)
+    security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    if oauth and verifier:
+        # Resource-server mode of the MCP SDK: it checks the token again and serves the protected-resource
+        # metadata that tells MCP clients which identity provider to sign in with.
+        inner = mcp._lowlevel_server.streamable_http_app(
+            transport_security=security,
+            auth=AuthSettings(
+                issuer_url=AnyHttpUrl(oauth.issuer),
+                resource_server_url=AnyHttpUrl(oauth.public_url),
+                required_scopes=list(oauth.scopes) or None,
+                validate_token_resource=False,  # JWTVerifier checks the audience itself
+            ),
+            token_verifier=verifier,
+        )
+    else:
+        inner = mcp.streamable_http_app(transport_security=security)
+    return Gate(inner, log_file or AUDIT_LOG, token=token, verifier=verifier, oauth=oauth)
 
 
 def is_loopback(host: str) -> bool:
@@ -197,18 +362,28 @@ def is_loopback(host: str) -> bool:
 def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = False) -> int:
     import uvicorn
 
-    from .server import _cleanup_on_exit
+    from . import oauth
+    from . import policy as _policy
+    from .server import _cleanup_on_exit, apply_policy
 
     try:
-        token, created = load_token(new=new_token)
-    except TokenError as e:
+        summary = apply_policy()
+        oauth_config = oauth.config_from_env()
+        verifier = oauth.JWTVerifier(oauth_config) if oauth_config else None
+        token, created = (None, False) if oauth_config else load_token(new=new_token)
+    except (TokenError, _policy.PolicyError, oauth.OAuthConfigError) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2
 
     shown = f"[{host}]" if ":" in host else host
     url = f"http://{shown}:{port}/mcp"
     print(f"iphone-mcp remote mode: {url} (Streamable HTTP)")
-    if created:
+    if oauth_config:
+        print(f"Sign-in: company accounts from {oauth_config.issuer} (audience {oauth_config.audience})")
+        print(f"Public address: {oauth_config.public_url}")
+        if oauth_config.scopes:
+            print(f"Required scopes: {' '.join(oauth_config.scopes)}")
+    elif created:
         print(f"New access token (stored in {TOKEN_FILE}, shown only now):\n\n    {token}\n")
         print("Connect from another machine, e.g. through Tailscale (see README 'Remote access'):")
         print(f'    claude mcp add --transport http iphone https://<host>/mcp --header "Authorization: Bearer {token}"')
@@ -216,10 +391,12 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
         print(f"Access token: from {TOKEN_ENV}")
     else:
         print(f"Access token: stored in {TOKEN_FILE} (new one: --new-token)")
+    if summary:
+        print(summary)
     if not is_loopback(host):
         print(f"! Listening on {host}: reachable from every network this computer is in. Prefer the default")
         print("  127.0.0.1 behind Tailscale Serve or Cloudflare Tunnel. Never expose port 8100 (WebDriverAgent).")
-    print(f"Tool calls are logged to {AUDIT_LOG}. Stop with Ctrl+C.")
+    print(f"Tool calls are logged to {AUDIT_LOG} (JSON lines). Health check: {HEALTH_PATH}. Stop with Ctrl+C.")
     sys.stdout.flush()
 
     # Session IDs in the SDK's info lines work like short-lived credentials: keep them out of the terminal.
@@ -230,7 +407,7 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
 
     paths.register_client(os.getpid(), conn.udid)  # same iPhone key as the cleanup in server.py
     try:
-        uvicorn.run(build_app(token), host=host, port=port, log_level="warning")
+        uvicorn.run(build_app(token, verifier=verifier, oauth=oauth_config), host=host, port=port, log_level="warning")
     finally:
         _cleanup_on_exit()
     return 0

@@ -30,6 +30,7 @@ dependencies = [
     "pillow>=11.0.0,<14",
     "pydantic>=2.7,<3",
     "pymobiledevice3>=11.59.0,<12",
+    "pyjwt[crypto]>=2.10,<3",  # company sign-in (OAuth) in remote mode; already required by mcp
 ]
 
 [project.scripts]

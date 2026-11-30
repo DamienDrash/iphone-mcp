@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 import asyncio
 import json
 import os
@@ -141,5 +144,49 @@ def test_tool_call_is_audited_without_arguments(client, audit):
     }
     client.post("/mcp", json=call, headers={**ACCEPT, "Authorization": f"Bearer {TOKEN}"})
     log = audit.read_text()
-    assert "tool=iphone_type client=testclient" in log
+    entry = json.loads(log.splitlines()[-1])
+    assert entry["event"] == "tool_call" and entry["tool"] == "iphone_type" and entry["client"] == "testclient"
     assert "1234" not in log
+
+
+def test_health_check_needs_no_token(client):
+    r = client.get("/healthz")
+    assert r.status_code == 200 and r.json() == {"status": "ok"}
+
+
+def test_failed_sign_ins_are_blocked_after_ten(client, audit):
+    for _ in range(remote.MAX_FAILED_LOGINS_PER_MINUTE):
+        assert client.post("/mcp", json=INIT, headers={**ACCEPT, "Authorization": "Bearer guess"}).status_code == 401
+    r = client.post("/mcp", json=INIT, headers={**ACCEPT, "Authorization": f"Bearer {TOKEN}"})
+    assert r.status_code == 429 and r.headers["retry-after"] == "60"
+    assert '"event": "blocked"' in audit.read_text()
+
+
+def test_rate_limit(audit, monkeypatch):
+    monkeypatch.setenv(remote.RATE_LIMIT_ENV, "2")
+    with TestClient(remote.build_app(TOKEN, audit)) as c:
+        headers = {**ACCEPT, "Authorization": f"Bearer {TOKEN}"}
+        assert [c.post("/mcp", json=INIT, headers=headers).status_code for _ in range(3)] == [200, 200, 429]
+    assert '"event": "rate_limited"' in audit.read_text()
+
+
+def test_audit_log_rotates(tmp_path, monkeypatch):
+    monkeypatch.setenv(remote.AUDIT_MAX_MB_ENV, "1")
+    monkeypatch.setenv(remote.AUDIT_BACKUPS_ENV, "2")
+    log = remote.AuditLog(tmp_path / "remote.log")
+    log.max_bytes = 300
+    for i in range(20):
+        log.write("tool_call", {"client": ("1.2.3.4", 1), "path": "/mcp"}, tool=f"t{i}")
+    files = sorted(p.name for p in tmp_path.iterdir())
+    assert files == ["remote.log", "remote.log.1", "remote.log.2"]
+    assert all(json.loads(line)["event"] == "tool_call" for line in (tmp_path / "remote.log").read_text().splitlines())
+    if os.name != "nt":
+        assert (tmp_path / "remote.log").stat().st_mode & 0o777 == 0o600
+
+
+def test_failed_sign_ins_through_a_tunnel_only_block_that_client(client):
+    stranger = {**ACCEPT, "Authorization": "Bearer guess", "cf-connecting-ip": "203.0.113.9"}
+    for _ in range(remote.MAX_FAILED_LOGINS_PER_MINUTE + 1):
+        client.post("/mcp", json=INIT, headers=stranger)
+    colleague = {**ACCEPT, "Authorization": f"Bearer {TOKEN}", "cf-connecting-ip": "198.51.100.7"}
+    assert client.post("/mcp", json=INIT, headers=colleague).status_code == 200
