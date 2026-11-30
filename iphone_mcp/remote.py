@@ -37,6 +37,7 @@ AUDIT_LOG = paths.LOG_DIR / "remote.log"
 MIN_TOKEN_LENGTH = 16
 MAX_BODY = 4 * 1024 * 1024  # a tools/call request is tiny; anything bigger is not read for the audit log
 HEALTH_PATH = "/healthz"
+TUNNEL_HEADERS = (b"tailscale-user-login", b"cf-connecting-ip")
 RATE_LIMIT_ENV = "IPHONE_MCP_RATE_LIMIT"  # requests per minute and person (OAuth) or client address
 DEFAULT_RATE_LIMIT = 300
 MAX_FAILED_LOGINS_PER_MINUTE = 10  # per address, against guessing the token
@@ -260,6 +261,10 @@ class Gate:
             return
         path = scope.get("path", "")
         peer = str((scope.get("client") or ("?", 0))[0])
+        # Behind Tailscale Serve or Cloudflare Tunnel every request comes from 127.0.0.1, so the address the
+        # tunnel reports is part of the key; otherwise one stranger's guesses would lock everyone out. Only
+        # headers the tunnel sets itself are used – X-Forwarded-For can be sent by anyone.
+        peer = "|".join([peer, *(v for n in TUNNEL_HEADERS if (v := _header(scope, n)))])
         if path == HEALTH_PATH and scope.get("method") in ("GET", "HEAD"):
             await self.respond(send, 200, {"status": "ok"})
             return

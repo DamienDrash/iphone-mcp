@@ -182,3 +182,11 @@ def test_audit_log_rotates(tmp_path, monkeypatch):
     assert all(json.loads(line)["event"] == "tool_call" for line in (tmp_path / "remote.log").read_text().splitlines())
     if os.name != "nt":
         assert (tmp_path / "remote.log").stat().st_mode & 0o777 == 0o600
+
+
+def test_failed_sign_ins_through_a_tunnel_only_block_that_client(client):
+    stranger = {**ACCEPT, "Authorization": "Bearer guess", "cf-connecting-ip": "203.0.113.9"}
+    for _ in range(remote.MAX_FAILED_LOGINS_PER_MINUTE + 1):
+        client.post("/mcp", json=INIT, headers=stranger)
+    colleague = {**ACCEPT, "Authorization": f"Bearer {TOKEN}", "cf-connecting-ip": "198.51.100.7"}
+    assert client.post("/mcp", json=INIT, headers=colleague).status_code == 200
