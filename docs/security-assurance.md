@@ -117,7 +117,7 @@ All inputs from outside are checked against what is allowed and rejected otherwi
 
 ## Verification
 
-- 100+ automated tests, run on macOS, Linux and Windows with Python 3.11–3.13 on every change, including tests
+- 200+ automated tests with at least 80 % statement coverage (enforced in CI), run on macOS, Linux and Windows with Python 3.11–3.13 on every change, including tests
   for authentication, rate limits, token checks and the policy.
 - Fuzzing: Hypothesis property tests in every test run, and coverage-guided Atheris fuzzing in CI.
 - Static analysis: CodeQL (Python and Actions), ruff, mypy, zizmor; OpenSSF Scorecard weekly.

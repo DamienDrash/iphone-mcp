@@ -26,6 +26,8 @@ Optional features for teams and companies – nothing changes for personal use. 
   verify with `gh attestation verify <file> --repo DamienDrash/iphone-mcp`.
 - Property-based fuzz tests (Hypothesis) for everything that reads outside input; CI audits the workflows with
   zizmor.
+- Test coverage raised from 56 % to 94 % of statements (setup, launching WebDriverAgent, the connection,
+  the CLI and selftest are now tested against simulated devices); CI fails below 80 %.
 - Coverage-guided fuzzing with [Atheris](https://github.com/google/atheris) (`fuzz/fuzz_inputs.py`) runs in
   CI on every change.
 - Documentation: [architecture](docs/architecture.md), [security requirements and assurance

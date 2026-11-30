@@ -25,7 +25,7 @@ and offers to help are welcome as [issues](https://github.com/DamienDrash/iphone
 **Project health**
 
 - Reach the OpenSSF Best Practices *silver* level and keep the Scorecard checks green.
-- Raise automated test coverage to at least 80 % of statements and keep it there.
+- Keep automated test coverage at 80 % of statements or more (CI enforces it; 94 % in December 2026).
 - Grow from one to several maintainers, including people from companies that use iphone-mcp
   ([GOVERNANCE.md](../GOVERNANCE.md#becoming-a-maintainer)).
 
