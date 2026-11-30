@@ -15,6 +15,7 @@
 [![MCP Badge](https://lobehub.com/badge/mcp/damiendrash-iphone-mcp)](https://lobehub.com/mcp/damiendrash-iphone-mcp)
 [![Mentioned in Awesome MCP Servers](https://awesome.re/mentioned-badge.svg)](https://github.com/TensorBlock/awesome-mcp-servers/blob/main/docs/operating-system--command-line.md)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/DamienDrash/iphone-mcp/badge)](https://scorecard.dev/viewer/?uri=github.com/DamienDrash/iphone-mcp)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17345/badge)](https://www.bestpractices.dev/projects/17345)
 [![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-22d3ee)](docs/LICENSING.md)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0b1020)](#-linux--windows)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
