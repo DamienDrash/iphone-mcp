@@ -1,0 +1,41 @@
+# Roadmap
+
+What iphone-mcp intends to do – and not do – over the next year (December 2026 to December 2027). It is a
+plan, not a promise: priorities can change with feedback, and items move faster when someone helps. Ideas
+and offers to help are welcome as [issues](https://github.com/DamienDrash/iphone-mcp/issues).
+
+## Planned
+
+**Reliability and compatibility**
+
+- Test with several real iPhones at the same time (one server per iPhone, `IPHONE_MCP_UDID`) and fix what
+  shows up.
+- Confirm iOS 17 and 18, Linux and Windows hosts, and Wi-Fi without a Mac (RemotePairing) through
+  compatibility reports, and document the results in the README's *Tested on* table.
+- Verify the checksum of the prebuilt WebDriverAgent download (`setup --prebuilt`).
+- Follow new iOS, Xcode, WebDriverAgent and MCP SDK releases; raise dependency upper bounds after testing.
+
+**Teams and companies**
+
+- Test company sign-in (OAuth) against real Microsoft Entra ID and Okta tenants and document provider-specific
+  steps.
+- Collect experience with MDM-managed iPhones and extend [enterprise.md](enterprise.md).
+- Publish a software bill of materials (SBOM) with each release.
+
+**Project health**
+
+- Reach the OpenSSF Best Practices *silver* level and keep the Scorecard checks green.
+- Raise automated test coverage to at least 80 % of statements and keep it there.
+- Grow from one to several maintainers, including people from companies that use iphone-mcp
+  ([GOVERNANCE.md](../GOVERNANCE.md#becoming-a-maintainer)).
+
+## Not planned
+
+These are deliberate decisions, mostly for safety:
+
+- **Typing passwords, passcodes or payment data**, or unlocking a passcode-protected iPhone. A person does that.
+- **Bypassing iOS security**: no jailbreak, no private entitlements, no disabling of iOS protections.
+- **Telemetry or any data sent to the maintainer** or third parties.
+- **A hosted service run by the project.** iphone-mcp runs on your own computer next to your own iPhone.
+- **Breaking the public interface in 1.x.** Tools and parameters are only removed in a new major version
+  (see [Versioning](../README.md#-versioning)).

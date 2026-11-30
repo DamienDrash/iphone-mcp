@@ -102,7 +102,7 @@ def tool_calls(body: bytes) -> list[str]:
     """Names of the tools called in a JSON-RPC request body (single message or batch). Arguments are ignored."""
     try:
         data = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):  # not JSON, or nested too deeply (found by fuzzing)
         return []
     messages = data if isinstance(data, list) else [data]
     names = []

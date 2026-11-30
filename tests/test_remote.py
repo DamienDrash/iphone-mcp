@@ -74,6 +74,11 @@ def test_tool_calls_logs_names_only():
     assert remote.tool_calls(b"not json") == []
 
 
+def test_tool_calls_survives_deeply_nested_json():
+    # Regression: json.loads raised RecursionError, which ended the request with an unhandled exception.
+    assert remote.tool_calls(b"[" * 200_000) == []
+
+
 def test_token_generated_once_with_private_mode(tmp_path, monkeypatch):
     monkeypatch.delenv(remote.TOKEN_ENV, raising=False)
     file = tmp_path / "cfg" / "http-token"

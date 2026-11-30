@@ -169,6 +169,8 @@ flowchart LR
 - keeps one connection alive across cable and Wi-Fi,
 - turns it all into a handful of tools a model can use well.
 
+Components, data flows and trust boundaries: [docs/architecture.md](docs/architecture.md).
+
 ## 🧰 Tools
 
 | Tool | What it does |
@@ -393,7 +395,8 @@ This gives an AI agent hands on your real phone, with your accounts, messages an
 - While WebDriverAgent runs, it listens on port 8100 on the iPhone **without authentication**. Use trusted networks only, and stop it when you're done (`iphone-mcp stop`).
 - For access from outside your network use `iphone-mcp serve --http` behind Tailscale or Cloudflare Tunnel ([Remote access](#-remote-access-support)), never port 8100 itself.
 
-See [SECURITY.md](SECURITY.md) for how to report vulnerabilities.
+What iphone-mcp does and does not protect against, and why: [docs/security-assurance.md](docs/security-assurance.md).
+See [SECURITY.md](SECURITY.md) for how to report vulnerabilities and how to verify releases.
 
 ## 🏢 Teams & companies
 
@@ -438,6 +441,7 @@ Issues and pull requests are welcome – see [CONTRIBUTING.md](CONTRIBUTING.md) 
 - **Found a security problem?** Report it [privately](https://github.com/DamienDrash/iphone-mcp/security/advisories/new), not as an issue.
 - **Want to help maintain it?** Maintainers are welcome – as individuals or on behalf of a company. See
   [GOVERNANCE.md](GOVERNANCE.md#becoming-a-maintainer).
+- **What's next?** The [roadmap](docs/roadmap.md) lists what is planned for the coming year – and what is not.
 
 Run the checks with:
 

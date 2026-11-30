@@ -18,6 +18,16 @@ uv run ruff check . && uv run ruff format --check .
 Try your changes against a real device with `uv run iphone-mcp doctor` and `uv run iphone-mcp start`,
 or drive the server from any MCP client with `uv --directory /path/to/iphone-mcp run iphone-mcp`.
 
+## Coding style
+
+- Python follows [PEP 8](https://peps.python.org/pep-0008/) as implemented by the
+  [ruff formatter](https://docs.astral.sh/ruff/formatter/) (line length 120) and the ruff lint rules
+  `E`, `F`, `I`, `B`, `UP` (pycodestyle, Pyflakes, import order, bugbear, modern syntax).
+- Public functions have type hints; [mypy](https://mypy-lang.org) checks the package
+  (`check_untyped_defs`, see `pyproject.toml`). Docstrings follow [PEP 257](https://peps.python.org/pep-0257/).
+- CI enforces all of this on every pull request: `ruff check`, `ruff format --check` and `mypy` must pass.
+- User-facing text (tool descriptions, CLI output, docs) is short, plain English that says what happens.
+
 ## Guidelines
 
 - New functionality needs automated tests in `tests/`, and bug fixes should come with a test that would have
