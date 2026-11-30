@@ -30,7 +30,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest -q
+      - run: uv run pytest -q --cov=iphone_mcp  # fails below 80 % statement coverage (pyproject.toml)
 
   licensing:
     # Every file names its licence and copyright holder (REUSE specification, docs/LICENSING.md).

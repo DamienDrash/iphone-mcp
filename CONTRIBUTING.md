@@ -31,7 +31,8 @@ or drive the server from any MCP client with `uv --directory /path/to/iphone-mcp
 ## Guidelines
 
 - New functionality needs automated tests in `tests/`, and bug fixes should come with a test that would have
-  caught the bug. Pull requests without tests for new behaviour are not merged.
+  caught the bug. Pull requests without tests for new behaviour are not merged. CI fails if statement
+  coverage drops below 80 % (`uv run pytest --cov=iphone_mcp` shows it locally).
 - The tool interface is pinned in `tests/api_contract.json`. If you change a tool on purpose, regenerate it with
   `uv run python -m tests.contract > tests/api_contract.json` and describe the change in `CHANGELOG.md`.
 - Run `uv run iphone-mcp selftest` against a real iPhone before sending changes to tools or the connection.
