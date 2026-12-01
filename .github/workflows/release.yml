@@ -31,10 +31,22 @@ jobs:
       - run: uv sync --locked
       - run: uv build # before the tests, so nothing they write can end up in the packages
       - run: uv run --locked pytest -q
+      - name: SBOM of the runtime dependencies (CycloneDX 1.6)
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir sbom
+          scripts/sbom.sh "${VERSION#v}" dist/*.whl "sbom/iphone-mcp-${VERSION#v}.cdx.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom/
           retention-days: 7
 
   pypi:
@@ -100,17 +112,35 @@ jobs:
         with:
           name: dist
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom
       - name: Build provenance (SLSA, signed with Sigstore)
         id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
+      - name: Find the SBOM
+        id: sbom
+        run: |
+          set -euo pipefail
+          files=(sbom/*.cdx.json)
+          [ "${#files[@]}" -eq 1 ] && [ -f "${files[0]}" ]
+          echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+      - name: SBOM attestation for the packages (signed with Sigstore)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
+          sbom-path: ${{ steps.sbom.outputs.path }}
       - name: Create the release with the packages and their provenance
         run: |
           set -euo pipefail
           jq -c . "$BUNDLE" > "dist/iphone-mcp-${VERSION#v}.intoto.jsonl"
           (cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS)
-          gh release create "$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes --title "$VERSION"
+          gh release create "$VERSION" dist/* sbom/* --repo "$GITHUB_REPOSITORY" --generate-notes --title "$VERSION"
         env:
           VERSION: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
