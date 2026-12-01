@@ -19,6 +19,13 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
         python: ["3.11", "3.12", "3.13"]
+        # GitHub has been short of hosted macOS arm64 runners since 2026-11 (jobs are cancelled unstarted).
+        # Pull requests test macOS on one Python only; pushes to main keep the full matrix.
+        exclude:
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+            python: "3.11"
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+            python: "3.12"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

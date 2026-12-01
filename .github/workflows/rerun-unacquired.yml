@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Re-runs CI jobs that never got a GitHub-hosted runner ("The job was not acquired by Runner of type hosted",
+# cancelled after 15 min with no step run; macOS arm64 capacity since 2026-11). Only when every failed job is
+# such an unstarted job: a run with a real test failure is left alone. At most two extra attempts.
+# Reads only run and job metadata; no code from the triggering run is checked out or executed.
+name: Rerun unacquired jobs
+
+on:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] no checkout, no artifacts, only numeric IDs are used
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    # Only "failure": unacquired jobs fail the run. A run superseded by a newer push ends "cancelled",
+    # and re-running it would cancel the newer run (same concurrency group).
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Re-run if only unacquired jobs failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs')
+          unacquired=$(jq '[.[] | select(.conclusion == "cancelled" and (.steps | length) == 0)] | length' <<<"$jobs")
+          other=$(jq '[.[] | select(.conclusion != "success" and .conclusion != "skipped")
+                           | select((.conclusion == "cancelled" and (.steps | length) == 0) | not)] | length' <<<"$jobs")
+          echo "unacquired=$unacquired other_failures=$other attempt=$ATTEMPT"
+          if [ "$unacquired" -gt 0 ] && [ "$other" -eq 0 ]; then
+            gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+            echo "::notice::Re-ran $unacquired job(s) that never got a runner."
+          else
+            echo "Nothing to re-run."
+          fi
