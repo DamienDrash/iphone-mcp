@@ -12,7 +12,7 @@ the [trust boundaries](security-assurance.md#trust-boundaries), [enterprise feat
 
 **Who and how:** the maintainer, with an AI assistant (Claude) doing a read-only review. That review read
 all the code and ran small local experiments with no network access. This is **not an independent review**:
-reviewer and author are on the same side. The fixes listed below are in the release after 1.1.1, each with
+reviewer and author are on the same side. The fixes listed below are in 1.2.0, each with
 regression tests.
 
 **Result:** no authentication bypass, no shell or predicate injection, no unsafe deserialisation. The main gaps

@@ -1,9 +1,21 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 – 2026-12-01 · security review, enterprise options
 
-Optional features for teams and companies – nothing changes for personal use. Details in
+Optional features for teams and companies, and the fixes from a full [security
+review](docs/security-review-2026-12.md). Details on the enterprise options in
 [docs/enterprise.md](docs/enterprise.md).
+
+**Before you upgrade:**
+
+- If you reach the iPhone over Wi-Fi **without** an Xcode or pymobiledevice3 tunnel (usbmux Wi-Fi sync or the
+  last known IP), set `IPHONE_MCP_ALLOW_PLAIN_WIFI=1` – that traffic is unencrypted and now off by default.
+  Cable and the encrypted tunnels work as before.
+- Remote mode behind Tailscale Serve or Cloudflare Tunnel: set `IPHONE_MCP_TRUSTED_PROXY=tailscale` or
+  `cloudflare` if you want the real client address used for rate limits and the audit log.
+- Remote mode's `remote.log` is now JSON lines.
+- `iphone-mcp setup` with a custom `IPHONE_MCP_WDA_REF` needs `IPHONE_MCP_WDA_COMMIT` (source build) or
+  `IPHONE_MCP_WDA_SHA256` (`--prebuilt`).
 
 ### Added
 
