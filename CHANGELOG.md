@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- The SBOM now has a `serialNumber` (derived from name and version, so the build stays reproducible). Without
+  it, signing the SBOM failed in the 1.3.0 release, which was then finished by hand; its packages and
+  provenance are signed as usual, only its SBOM is not.
+
 ## 1.3.0 – 2026-12-01 · batch, more gestures, 12 languages
 
 Six new tools – among them several steps in one call, drag and drop and system alerts – an optional
