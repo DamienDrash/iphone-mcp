@@ -33,7 +33,7 @@ allowed_urls = ["myapp://", "https://staging.example.com/"]    # prefixes iphone
 |---|---|
 | `read_only` | Removes every tool that changes something on the screen. The agent can still start WebDriverAgent and look. |
 | `allowed_apps` | `iphone_launch_app` / `iphone_close_app` only accept these bundle IDs. Taps, swipes, scrolling, pinching and typing only work while one of them is in front (not on the home screen or in another app). System panels (`iphone_swipe(system=…)`: Control Center, notifications) are off. Looking (screenshots, UI tree, app list) is not limited – use `deny_tools` for that. |
-| `deny_tools` | These tools disappear from the server; the agent never sees them. Unknown names are an error. |
+| `deny_tools` | These tools disappear from the server; the agent never sees them, and `iphone_batch` cannot run them either. Unknown names are an error. To allow only single steps, add `iphone_batch`; to keep the agent on one iPhone, set `IPHONE_MCP_UDID` (then `iphone_select_device` refuses to switch). |
 | `allowed_urls` | `iphone_open_url` only opens URLs that start with one of these prefixes. With `allowed_apps` but without `allowed_urls`, `iphone_open_url` is switched off, because a link can open any app. |
 
 Example – “the agent may only test our TestFlight build”:
@@ -174,7 +174,7 @@ What goes where when an agent controls the phone:
 | Data | Where it goes |
 |---|---|
 | Screenshots, UI tree (screen text) | iphone-mcp → **your MCP client → your AI model provider**. Treat the phone's screen as shared with that provider: use test accounts and test data, and your provider's enterprise / zero-retention terms where needed. |
-| Taps, typed text, URLs | MCP client → iphone-mcp → WebDriverAgent on the iPhone. Not stored by iphone-mcp; the remote audit log has tool names only. |
+| Taps, typed text, URLs | MCP client → iphone-mcp → WebDriverAgent on the iPhone. Not stored by iphone-mcp; the remote audit log has tool names only (for `iphone_batch`, the tool of every step). |
 | WebDriverAgent traffic | Between the computer and the iPhone only: cable, or the encrypted Xcode / pymobiledevice3 tunnel. Unencrypted Wi-Fi routes are off unless `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`. Port 8100 has no authentication – never expose it. |
 | Telemetry | None. iphone-mcp sends nothing to the maintainer or any third party. |
 

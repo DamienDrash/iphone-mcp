@@ -4,6 +4,19 @@
 
 ### Added
 
+- **`iphone_batch`:** up to 50 steps in one call, each a normal tool call with the same argument checks and
+  admin policy (a tool switched off by `deny_tools` cannot run in a batch either). Per step: a pause after it
+  and `optional` for dialogs that may not appear. The batch stops at the first failed step, when the iPhone
+  gets locked, or after 300 s, reports every step, and can end with a UI tree or screenshot. The remote audit
+  log lists the tool of every step.
+- **`iphone_drag`:** touch and hold, then drag and drop – move home-screen icons, reorder rows, drag text.
+- **`iphone_tap_text`** can double-tap and long-press (`gesture`, `hold_seconds`), e.g. for context menus.
+- **`iphone_alert`:** read, accept or dismiss an alert or permission dialog, or tap a named button.
+- **`iphone_set_clipboard`:** put text on the clipboard for pasting. Reading the clipboard is deliberately
+  not offered.
+- **`iphone_list_devices`** and **`iphone_select_device`:** list reachable iPhones and switch the server to
+  another set-up iPhone. Switching is refused when `IPHONE_MCP_UDID` pins the server to one iPhone.
+
 - **SBOM:** each GitHub release attaches a CycloneDX 1.6 software bill of materials of the runtime
   dependencies (`iphone-mcp-<version>.cdx.json`), signed and bound to the wheel and sdist with a GitHub
   attestation. CI builds it on every change (`scripts/sbom.sh`). How to verify: [SECURITY.md](SECURITY.md).

@@ -42,6 +42,7 @@ HEALTH_PATH = "/healthz"
 TRUSTED_PROXY_ENV = "IPHONE_MCP_TRUSTED_PROXY"
 PROXY_HEADERS = {"tailscale": b"tailscale-user-login", "cloudflare": b"cf-connecting-ip"}
 MAX_TOOL_NAME = 64  # longer names are cut in the audit log
+MAX_LOGGED_STEPS = 50  # tools listed per iphone_batch call
 MAX_LOGGED_CALLS = 20  # per request; a bigger JSON-RPC batch is logged as one summary line
 MAX_KEYS = 10_000  # rate-limit keys kept in memory; beyond that new keys share one bucket
 RATE_LIMIT_ENV = "IPHONE_MCP_RATE_LIMIT"  # requests per minute and person (OAuth) or client address
@@ -113,20 +114,36 @@ def client_address(scope: Scope, trusted: bytes | None = None) -> str:
     return peer
 
 
-def tool_calls(body: bytes) -> list[str]:
-    """Names of the tools called in a JSON-RPC request body (single message or batch). Arguments are ignored."""
+def call_details(body: bytes) -> list[tuple[str, list[str]]]:
+    """Tools called in a JSON-RPC request body (single message or batch), each with the tools of its steps
+    when it is iphone_batch. Other arguments are ignored."""
     try:
         data = json.loads(body)
     except (ValueError, RecursionError):  # not JSON, or nested too deeply (found by fuzzing)
         return []
     messages = data if isinstance(data, list) else [data]
-    names = []
+    calls = []
     for m in messages:
         if isinstance(m, dict) and m.get("method") == "tools/call":
             params = m.get("params")
             name = params.get("name") if isinstance(params, dict) else None
-            names.append(str(name) if name else "?")
-    return names
+            steps: list[str] = []
+            if name == "iphone_batch" and isinstance(params, dict):
+                args = params.get("arguments")
+                raw = args.get("steps") if isinstance(args, dict) else None
+                if isinstance(raw, list):
+                    steps = [
+                        str(st.get("tool") or "?") if isinstance(st, dict) else "?" for st in raw[:MAX_LOGGED_STEPS]
+                    ]
+                    if len(raw) > MAX_LOGGED_STEPS:  # the server refuses more than 50 steps anyway
+                        steps.append(f"(+{len(raw) - MAX_LOGGED_STEPS} more)")
+            calls.append((str(name) if name else "?", steps))
+    return calls
+
+
+def tool_calls(body: bytes) -> list[str]:
+    """Names of the tools called in a JSON-RPC request body (single message or batch). Arguments are ignored."""
+    return [name for name, _ in call_details(body)]
 
 
 class AuditLog:
@@ -366,10 +383,14 @@ class Gate:
 
     def log_tool_calls(self, scope: Scope, body: bytes, user: str | None) -> bool:
         """Audit the tool calls in a request (fail closed: False if the log cannot be written)."""
-        names = [self._tool_name(n) for n in tool_calls(body)]
-        if len(names) > MAX_LOGGED_CALLS:
-            return self.audit("tool_call", scope, tool="(batch)", count=len(names), user=user)
-        return all(self.audit("tool_call", scope, tool=name, user=user) for name in names)
+        calls = [(self._tool_name(n), [self._tool_name(t) for t in steps]) for n, steps in call_details(body)]
+        if len(calls) > MAX_LOGGED_CALLS:
+            return self.audit("tool_call", scope, tool="(batch)", count=len(calls), user=user)
+        # iphone_batch is logged with the tool of every step, so the log shows what it did.
+        return all(
+            self.audit("tool_call", scope, tool=name, user=user, **({"steps": steps} if steps else {}))
+            for name, steps in calls
+        )
 
 
 def build_app(

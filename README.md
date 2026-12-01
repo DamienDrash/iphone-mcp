@@ -181,7 +181,8 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 | `iphone_ui_tree` | Visible elements with text and center point |
 | `iphone_wait_for` | Wait until a text appears (or disappears) – no guessing of delays |
 | `iphone_tap` | Tap, double-tap or long-press at coordinates |
-| `iphone_tap_text` | Tap the element showing a given text |
+| `iphone_tap_text` | Tap, double-tap or long-press the element showing a given text |
+| `iphone_drag` | Touch and hold, then drag and drop (move icons, reorder rows) |
 | `iphone_swipe` · `iphone_scroll` | Swipe / scroll in any direction; open notifications or Control Center |
 | `iphone_pinch` | Two-finger pinch to zoom in or out, and rotate |
 | `iphone_type` | Type into the focused field, replace or clear its content, optionally press Return |
@@ -190,6 +191,10 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 | `iphone_keep_awake` | Turn the no-auto-lock behaviour on or off |
 | `iphone_list_apps` · `iphone_launch_app` · `iphone_close_app` | List, launch (name or bundle ID), terminate apps |
 | `iphone_open_url` | Open a URL or deep link |
+| `iphone_alert` | Read, accept or dismiss an alert or permission dialog |
+| `iphone_set_clipboard` | Put text on the clipboard for pasting (reading it is deliberately not offered) |
+| `iphone_list_devices` · `iphone_select_device` | List reachable iPhones; switch this server to another one |
+| `iphone_batch` | Up to 50 steps in one call, each checked like a single call; stops on errors or a locked phone, optional final screenshot |
 
 ## 📶 Wi-Fi
 

@@ -1,4 +1,52 @@
 {
+  "iphone_alert": {
+    "params": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "read",
+          "accept",
+          "dismiss"
+        ],
+        "required": false
+      },
+      "button": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": null,
+        "required": false
+      }
+    },
+    "read_only": false,
+    "destructive": false
+  },
+  "iphone_batch": {
+    "params": {
+      "finish": {
+        "type": "string",
+        "enum": [
+          "none",
+          "ui_tree",
+          "screenshot"
+        ],
+        "required": false
+      },
+      "steps": {
+        "type": "array",
+        "enum": null,
+        "required": true
+      },
+      "stop_on_error": {
+        "type": "boolean",
+        "enum": null,
+        "required": false
+      }
+    },
+    "read_only": false,
+    "destructive": false
+  },
   "iphone_close_app": {
     "params": {
       "app": {
@@ -9,6 +57,42 @@
     },
     "read_only": false,
     "destructive": true
+  },
+  "iphone_drag": {
+    "params": {
+      "duration_ms": {
+        "type": "integer",
+        "enum": null,
+        "required": false
+      },
+      "hold_seconds": {
+        "type": "number",
+        "enum": null,
+        "required": false
+      },
+      "x1": {
+        "type": "number",
+        "enum": null,
+        "required": true
+      },
+      "x2": {
+        "type": "number",
+        "enum": null,
+        "required": true
+      },
+      "y1": {
+        "type": "number",
+        "enum": null,
+        "required": true
+      },
+      "y2": {
+        "type": "number",
+        "enum": null,
+        "required": true
+      }
+    },
+    "read_only": false,
+    "destructive": false
   },
   "iphone_keep_awake": {
     "params": {
@@ -43,6 +127,11 @@
         "required": false
       }
     },
+    "read_only": true,
+    "destructive": false
+  },
+  "iphone_list_devices": {
+    "params": {},
     "read_only": true,
     "destructive": false
   },
@@ -150,6 +239,28 @@
     "read_only": false,
     "destructive": false
   },
+  "iphone_select_device": {
+    "params": {
+      "udid": {
+        "type": "string",
+        "enum": null,
+        "required": true
+      }
+    },
+    "read_only": false,
+    "destructive": false
+  },
+  "iphone_set_clipboard": {
+    "params": {
+      "text": {
+        "type": "string",
+        "enum": null,
+        "required": true
+      }
+    },
+    "read_only": false,
+    "destructive": false
+  },
   "iphone_start_agent": {
     "params": {},
     "read_only": false,
@@ -250,6 +361,20 @@
     "params": {
       "exact": {
         "type": "boolean",
+        "enum": null,
+        "required": false
+      },
+      "gesture": {
+        "type": "string",
+        "enum": [
+          "tap",
+          "double",
+          "long"
+        ],
+        "required": false
+      },
+      "hold_seconds": {
+        "type": "number",
         "enum": null,
         "required": false
       },

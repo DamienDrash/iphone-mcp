@@ -38,6 +38,7 @@ READ_TOOLS = frozenset(
         "iphone_ui_tree",
         "iphone_wait_for",
         "iphone_list_apps",
+        "iphone_list_devices",
         "iphone_start_agent",  # needed to look at all; changes nothing on the screen
         "iphone_stop_agent",
         "iphone_keep_awake",
@@ -45,7 +46,7 @@ READ_TOOLS = frozenset(
 )
 # Tools that act inside the foreground app; with allowed_apps they only work while an allowed app is in front.
 IN_APP_TOOLS = frozenset(
-    {"iphone_tap", "iphone_tap_text", "iphone_swipe", "iphone_scroll", "iphone_pinch", "iphone_type"}
+    {"iphone_tap", "iphone_tap_text", "iphone_swipe", "iphone_scroll", "iphone_pinch", "iphone_drag", "iphone_type"}
 )
 KNOWN_KEYS = {"read_only", "allowed_apps", "deny_tools", "allowed_urls"}
 

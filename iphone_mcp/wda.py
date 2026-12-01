@@ -159,6 +159,21 @@ class WDAClient:
         steps.append({"type": "pointerUp", "button": 0})
         await self._actions(steps)
 
+    async def drag(
+        self, x1: float, y1: float, x2: float, y2: float, hold_ms: int = 600, duration_ms: int = 800
+    ) -> None:
+        """Touch and hold at the start, move to the end, then lift: drag and drop, moving icons, reordering."""
+        await self._actions(
+            [
+                {"type": "pointerMove", "duration": 0, "x": x1, "y": y1},
+                {"type": "pointerDown", "button": 0},
+                {"type": "pause", "duration": hold_ms},
+                {"type": "pointerMove", "duration": duration_ms, "x": x2, "y": y2},
+                {"type": "pause", "duration": 100},
+                {"type": "pointerUp", "button": 0},
+            ]
+        )
+
     async def pinch(
         self,
         cx: float,
@@ -244,3 +259,27 @@ class WDAClient:
 
     async def unlock(self) -> None:
         await self.s("POST", "/wda/unlock", {})
+
+    # ---------- alerts / clipboard ----------
+    async def alert_text(self) -> str | None:
+        """Text of the alert on screen, or None when there is none."""
+        try:
+            return str(await self.s("GET", "/alert/text") or "")
+        except WDAError as e:
+            if "no such alert" in str(e).lower() or "no alert" in str(e).lower():
+                return None
+            raise
+
+    async def alert_buttons(self) -> list[str]:
+        v = await self.s("GET", "/wda/alert/buttons")
+        return [str(b) for b in v] if isinstance(v, list) else []
+
+    async def alert_accept(self, button: str | None = None) -> None:
+        await self.s("POST", "/alert/accept", {"name": button} if button else {})
+
+    async def alert_dismiss(self, button: str | None = None) -> None:
+        await self.s("POST", "/alert/dismiss", {"name": button} if button else {})
+
+    async def set_pasteboard(self, text: str) -> None:
+        content = base64.b64encode(text.encode()).decode()
+        await self.s("POST", "/wda/setPasteboard", {"content": content, "contentType": "plaintext"})

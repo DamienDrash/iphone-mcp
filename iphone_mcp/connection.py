@@ -136,6 +136,27 @@ class Connection:
         self.allow_plain_wifi = os.environ.get(PLAIN_WIFI_ENV, "0").lower() in ("1", "true", "yes", "on")
         self._keep_awake_task: asyncio.Task | None = None
 
+    def owns_running_agent(self) -> bool:
+        """True while this process has a WebDriverAgent of its own running (xcodebuild or a runner)."""
+        return (self._proc is not None and self._proc.poll() is None) or self._xct is not None
+
+    async def select(self, udid: str) -> None:
+        """Control another iPhone from now on. The caller checks that this is allowed (see iphone_select_device)."""
+        async with self._lock:
+            if self.client is not None:
+                await self.client.close()
+                self.client = None
+            await self._stop_forward()
+            self.transport = "-"
+            self.udid, self.udid_source = udid, "iphone_select_device"
+            cfg = paths.wda_config(udid)
+            default_launcher = (
+                "xcodebuild"
+                if paths.IS_MAC and cfg.get("launcher", "xcodebuild") == "xcodebuild"
+                else "pymobiledevice3"
+            )
+            self.launcher = os.environ.get("IPHONE_MCP_LAUNCHER", default_launcher).lower()
+
     # ---------- discovery ----------
     async def coredevice_info(self) -> dict | None:
         for dev in await coredevice_devices():

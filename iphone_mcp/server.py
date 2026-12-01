@@ -12,16 +12,16 @@ import logging
 import os
 import signal
 import sys
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.types import ToolAnnotations
 from PIL import Image as PILImage
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from . import paths
 from . import policy as _policy
-from .connection import Connection
+from .connection import Connection, coredevice_devices, usbmux_devices_all
 from .wda import WDAClient, WDAConnectionError, WDAError
 
 for _name in ("pymobiledevice3", "httpx", "httpcore", "asyncio"):
@@ -34,6 +34,7 @@ mcp = MCPServer(
         "image scaled to points, so a position in the image can be passed straight to iphone_tap. "
         "Typical loop: look (iphone_ui_tree is cheaper and more precise, iphone_screenshot for visuals) → act "
         "(iphone_tap_text / iphone_tap / iphone_swipe / iphone_type) → iphone_wait_for or look again. "
+        "For a sequence you are sure of, iphone_batch runs several steps in one call. "
         "If there is no connection, call iphone_start_agent first. While connected, the screen is kept from "
         "auto-locking (iphone_keep_awake). If the iPhone is locked, a passcode must be entered by the user. Ask the user before anything with real-world effect "
         "(sending messages, purchases, payments, deleting data, changing account or security settings)."
@@ -263,6 +264,64 @@ async def iphone_stop_agent() -> str:
     Use it when the session is finished, so the automation port on the phone is no longer open. Afterwards
     every other iphone_* tool fails until iphone_start_agent is called again. Leaves apps and data untouched."""
     return await conn.stop_wda()
+
+
+@mcp.tool(annotations=_ann("List iPhones", read_only=True, idempotent=True))
+async def iphone_list_devices() -> str:
+    """List the iPhones this computer can reach: name, model, iOS version, UDID, route (cable / Wi-Fi), whether
+    `iphone-mcp setup` was run for it, and which one this server controls right now.
+
+    Use it before iphone_select_device, or when iphone_status shows a different iPhone than expected. Reads
+    only; changes nothing."""
+    seen: dict[str, str] = {}
+    configured = paths.configured_devices()
+    for d in await coredevice_devices():
+        udid = str(d.get("udid") or "")
+        transport = str(d.get("transportType") or "-")
+        via = {"wired": "cable", "localNetwork": "Wi-Fi"}.get(transport, transport)
+        seen[udid] = f"{d.get('name')} ({d.get('model')}, iOS {d.get('os')}) — UDID {udid}, via {via}"
+    for dev in await usbmux_devices_all():
+        via = "cable" if dev.connection_type == "USB" else "Wi-Fi sync"
+        seen.setdefault(dev.serial, f"UDID {dev.serial}, via {via}")
+    for udid, d in configured.items():
+        seen.setdefault(udid, f"{d.get('name') or 'iPhone'} — UDID {udid}, not reachable right now")
+    if not seen:
+        return "No iPhone found. Connect it by cable once, tap 'Trust' and run `iphone-mcp setup`."
+    lines = []
+    for udid, text in seen.items():
+        marks = []
+        if udid == conn.udid:
+            marks.append("controlled by this server")
+        marks.append("set up" if udid in configured else "not set up")
+        lines.append(f"{text} [{', '.join(marks)}]")
+    return "\n".join(lines)
+
+
+@mcp.tool(annotations=_ann("Select iPhone", read_only=False, idempotent=True))
+async def iphone_select_device(
+    udid: Annotated[
+        str, Field(description="UDID of the iPhone to control, as shown by iphone_list_devices.", min_length=8)
+    ],
+) -> str:
+    """Switch this server to another iPhone; every following iphone_* call acts on that one.
+
+    Use it when several iPhones are connected and the user names another one. The iPhone must have been set
+    up with `iphone-mcp setup`. Not allowed when an admin pinned the server to one iPhone (IPHONE_MCP_UDID) or
+    while this server still runs WebDriverAgent on the current iPhone – call iphone_stop_agent first. After
+    switching, call iphone_start_agent if the new iPhone has no agent running."""
+    udid = udid.strip()
+    if udid == conn.udid:
+        return f"Already controlling {udid}."
+    if os.environ.get("IPHONE_MCP_UDID"):
+        return "Error: this server is pinned to one iPhone (IPHONE_MCP_UDID); switching is off."
+    if udid not in paths.configured_devices():
+        return f"Error: {udid} is not set up. Run `iphone-mcp setup` for it first (see iphone_list_devices)."
+    if conn.owns_running_agent():
+        return "Error: this server still runs WebDriverAgent on the current iPhone – call iphone_stop_agent first."
+    paths.unregister_client(os.getpid(), conn.udid)
+    await conn.select(udid)
+    paths.register_client(os.getpid(), udid)
+    return f"Now controlling {udid}. Call iphone_status, or iphone_start_agent if it has no agent running."
 
 
 @mcp.tool(annotations=_ann("Keep screen awake", read_only=False, idempotent=True))
@@ -499,8 +558,17 @@ async def iphone_tap_text(
     exact: Annotated[
         bool, Field(description="true requires the whole label to equal the text instead of containing it.")
     ] = False,
+    gesture: Annotated[
+        Literal["tap", "double", "long"],
+        Field(
+            description="'tap' = single tap; 'double' = double tap; 'long' = touch and hold, e.g. for the context menu of a message, photo, link or app icon."
+        ),
+    ] = "tap",
+    hold_seconds: Annotated[
+        float, Field(description="How long to hold for gesture='long' (0.3–10 s).", ge=0.3, le=10)
+    ] = 1.0,
 ) -> str:
-    """Find a visible element by its text and tap its center.
+    """Find a visible element by its text and tap, double-tap or long-press its center.
 
     Prefer this over iphone_tap for buttons, cells and links with a label: it does not depend on layout or
     screen size. If nothing matches, it says so and taps nothing; with several matches it reports how many
@@ -515,8 +583,16 @@ async def iphone_tap_text(
             return f"Only {len(hits)} matches for “{text}”; nothing was tapped."
         r = hits[index]
         cx, cy = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
-        await w.tap(cx, cy)
-        return f"Tapped “{text}” at ({cx:.0f}, {cy:.0f}) — match {index + 1} of {len(hits)}."
+        if gesture == "double":
+            await w.double_tap(cx, cy)
+            done = "Double-tapped"
+        elif gesture == "long":
+            await w.tap(cx, cy, hold_ms=int(hold_seconds * 1000))
+            done = f"Long-pressed ({hold_seconds:.1f}s)"
+        else:
+            await w.tap(cx, cy)
+            done = "Tapped"
+        return f"{done} “{text}” at ({cx:.0f}, {cy:.0f}) — match {index + 1} of {len(hits)}."
     except WDAError as e:
         return _err(e)
 
@@ -666,6 +742,42 @@ async def iphone_pinch(
         return _err(e)
 
 
+@mcp.tool(annotations=_ann("Drag and drop", read_only=False))
+@recovering
+async def iphone_drag(
+    x1: Annotated[float, Field(description="Start x in iOS points (where the finger touches and holds).", ge=0)],
+    y1: Annotated[float, Field(description="Start y in iOS points.", ge=0)],
+    x2: Annotated[float, Field(description="End x in iOS points (where the item is dropped).", ge=0)],
+    y2: Annotated[float, Field(description="End y in iOS points.", ge=0)],
+    hold_seconds: Annotated[
+        float,
+        Field(
+            description="How long to hold before moving (0.1–5 s); iOS needs about 0.5 s to pick an item up.",
+            ge=0.1,
+            le=5,
+        ),
+    ] = 0.6,
+    duration_ms: Annotated[
+        int, Field(description="Duration of the movement in milliseconds (100–10000).", ge=100, le=10000)
+    ] = 800,
+) -> str:
+    """Touch and hold an item, move it and drop it: rearrange home-screen icons, reorder list rows, drag text,
+    files or photos, move a slider precisely.
+
+    Unlike iphone_swipe, the finger first rests on the start point, so iOS picks the item up instead of
+    scrolling. Look again afterwards: whether the item moved depends on the app."""
+    try:
+        w = await _wda()
+        await _guard("iphone_drag", w)
+        await w.drag(x1, y1, x2, y2, hold_ms=int(hold_seconds * 1000), duration_ms=duration_ms)
+        return (
+            f"Dragged ({x1:.0f},{y1:.0f}) → ({x2:.0f},{y2:.0f}) after holding {hold_seconds:.1f}s."
+            + await _lock_note(w)
+        )
+    except WDAError as e:
+        return _err(e)
+
+
 # ---------------------------------------------------------------- input & buttons
 @mcp.tool(annotations=_ann("Type text", read_only=False))
 @recovering
@@ -756,6 +868,66 @@ async def iphone_lock(
         if await w.is_locked():
             return "Screen is on, but a passcode / Face ID is required — ask the user to unlock the iPhone."
         return "Unlocked."
+    except WDAError as e:
+        return _err(e)
+
+
+@mcp.tool(annotations=_ann("Handle alert", read_only=False))
+@recovering
+async def iphone_alert(
+    action: Annotated[
+        Literal["read", "accept", "dismiss"],
+        Field(
+            description="'read' returns the alert's text and buttons without touching it; 'accept' taps the confirming button (e.g. 'Allow', 'OK'); 'dismiss' taps the cancelling one (e.g. 'Don't Allow', 'Cancel')."
+        ),
+    ] = "read",
+    button: Annotated[
+        str | None,
+        Field(description="Exact label of the button to tap instead of the default one, as listed by action='read'."),
+    ] = None,
+) -> str:
+    """Read or answer the alert or permission dialog on screen (location, notifications, camera, tracking,
+    'Open in app?', error messages).
+
+    Read first, then accept or dismiss – or tap one named button. Permission dialogs change privacy settings:
+    ask the user before allowing access to location, contacts, photos, camera or microphone. If no alert is
+    shown it says so and taps nothing."""
+    try:
+        w = await _wda()
+        text = await w.alert_text()
+        if text is None:
+            return "No alert on screen; nothing was tapped." + await _lock_note(w)
+        buttons = await w.alert_buttons()
+        if action == "read":
+            return f"Alert: {text.strip()}\nButtons: {', '.join(buttons) or '(none reported)'}"
+        if button is not None and buttons and button not in buttons:
+            return f"Error: no button “{button}” in the alert. Buttons: {', '.join(buttons)}"
+        if action == "accept":
+            await w.alert_accept(button)
+        else:
+            await w.alert_dismiss(button)
+        return f"{'Accepted' if action == 'accept' else 'Dismissed'} the alert" + (
+            f" with “{button}”." if button else "."
+        )
+    except WDAError as e:
+        return _err(e)
+
+
+@mcp.tool(annotations=_ann("Set clipboard", read_only=False, idempotent=True))
+@recovering
+async def iphone_set_clipboard(
+    text: Annotated[
+        str, Field(description="Text to put on the iPhone's clipboard (up to 100,000 characters).", max_length=100_000)
+    ],
+) -> str:
+    """Put text on the iPhone's clipboard, so it can be pasted (long-press a field → Paste).
+
+    Faster than iphone_type for long text and keeps formatting such as line breaks. It replaces what the user
+    had copied. Reading the clipboard is deliberately not offered: it often holds passwords or private text."""
+    try:
+        w = await _wda()
+        await w.set_pasteboard(text)
+        return f"Clipboard set ({len(text)} characters)."
     except WDAError as e:
         return _err(e)
 
@@ -885,6 +1057,113 @@ async def iphone_open_url(
         return f"Opened {url}." + await _lock_note(w)
     except WDAError as e:
         return _err(e)
+
+
+# ---------------------------------------------------------------- several steps in one call
+BATCH_TOOLS = (
+    "iphone_tap",
+    "iphone_tap_text",
+    "iphone_swipe",
+    "iphone_scroll",
+    "iphone_pinch",
+    "iphone_drag",
+    "iphone_type",
+    "iphone_press_button",
+    "iphone_launch_app",
+    "iphone_close_app",
+    "iphone_open_url",
+    "iphone_wait_for",
+    "iphone_alert",
+    "iphone_set_clipboard",
+    "iphone_ui_tree",
+)
+MAX_BATCH_STEPS = 50
+BATCH_BUDGET = 300  # seconds for all steps together
+FAILED = ("Error", "Timeout after", "No visible element", "Only ", "No alert on screen")
+
+
+class Step(BaseModel):
+    tool: Literal[BATCH_TOOLS] = Field(description="Name of the iphone_* tool to run in this step.")  # type: ignore[valid-type]
+    args: dict[str, Any] = Field(
+        default_factory=dict, description="Arguments exactly as for that tool, e.g. {'text': 'Wi-Fi'}."
+    )
+    wait_ms: int = Field(
+        default=0, ge=0, le=10_000, description="Pause after this step in milliseconds, e.g. for an animation."
+    )
+    optional: bool = Field(
+        default=False, description="true lets the batch go on if this step fails (e.g. a dialog that may not appear)."
+    )
+
+
+def _text_of(result: Any) -> str:
+    return "\n".join(c.text for c in getattr(result, "content", []) if getattr(c, "type", "") == "text").strip()
+
+
+@mcp.tool(annotations=_ann("Run several steps", read_only=False))
+async def iphone_batch(
+    steps: Annotated[
+        list[Step],
+        Field(
+            description=f"1–{MAX_BATCH_STEPS} steps run in order, each one tool call.",
+            min_length=1,
+            max_length=MAX_BATCH_STEPS,
+        ),
+    ],
+    finish: Annotated[
+        Literal["none", "ui_tree", "screenshot"],
+        Field(description="What to return after the last step: nothing more, the UI tree, or a screenshot."),
+    ] = "none",
+    stop_on_error: Annotated[
+        bool, Field(description="true stops at the first failed step that is not marked optional.")
+    ] = True,
+) -> list:
+    """Run a known sequence of actions in one call, e.g. open an app, tap through a menu, type and submit, then
+    look once at the end.
+
+    Each step is a normal iphone_* tool call with the same arguments and the same admin policy checks, so
+    nothing is possible here that is not possible step by step. Use iphone_wait_for steps to wait for a screen
+    instead of fixed pauses. The batch stops at the first failed step (unless it is optional or stop_on_error
+    is false), when the iPhone gets locked, or after 300 s, and reports every step's result. Use it only for
+    steps you are sure of; when the next action depends on what appears, look first."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + BATCH_BUDGET
+    lines: list[str] = []
+    stopped = ""
+    for i, step in enumerate(steps, 1):
+        if loop.time() > deadline:
+            stopped = f"Stopped before step {i}: the batch took longer than {BATCH_BUDGET} s."
+            break
+        try:
+            result = await asyncio.wait_for(mcp.call_tool(step.tool, step.args), max(1.0, deadline - loop.time()))
+            text = _text_of(result)
+        except TimeoutError:
+            text = f"Error: step took longer than the {BATCH_BUDGET} s batch budget."
+        except Exception as e:  # noqa: BLE001 - invalid arguments or a tool switched off by the admin policy
+            text = f"Error: {e}"
+        failed = text.startswith(FAILED)
+        mark = "✗" if failed else "✓"
+        lines.append(f"{i}. {mark} {step.tool}: {text}")
+        if LOCKED_NOTE.strip() in text and i < len(steps):
+            stopped = f"Stopped after step {i}: the iPhone is locked."
+            break
+        if failed and stop_on_error and not step.optional:
+            stopped = f"Stopped after step {i} of {len(steps)} because it failed."
+            break
+        if step.wait_ms:
+            await asyncio.sleep(step.wait_ms / 1000)
+    done = sum(1 for line in lines if " ✓ " in line)
+    summary = stopped or f"All {len(steps)} steps ran ({done} succeeded)."
+    out: list = ["\n".join([*lines, summary])]
+    try:
+        if finish == "ui_tree":
+            out.append(_text_of(await mcp.call_tool("iphone_ui_tree", {})))
+        elif finish == "screenshot":
+            if "iphone_screenshot" not in {t.name for t in await mcp.list_tools()}:
+                raise WDAError("iphone_screenshot is switched off by the admin policy")
+            out.extend(await iphone_screenshot())
+    except Exception as e:  # noqa: BLE001 - e.g. the policy removed the tool
+        out.append(f"Could not get the {finish.replace('_', ' ')}: {e}")
+    return out
 
 
 def apply_policy() -> str | None:
