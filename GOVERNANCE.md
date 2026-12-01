@@ -8,6 +8,7 @@ an answer, and how you – or your company – can become a maintainer.
 | Role | Who | Can | Responsibilities |
 |---|---|---|---|
 | **Lead maintainer** | Damien Frigewski ([@DamienDrash](https://github.com/DamienDrash)) | Merge, release, manage the repository, PyPI and the MCP Registry entry, handle security reports | Answer within the [response times](#response-times); handle vulnerability reports as described in [SECURITY.md](SECURITY.md); cut releases and keep the CHANGELOG; keep dependencies and CI healthy; keep the documentation in line with the current release; onboard new maintainers |
+| **Deputy maintainer** | [@FuerstDataSolution](https://github.com/FuerstDataSolution) | Write access to the repository (triage, merge pull requests with green checks, push release tags, which publish to PyPI through Trusted Publishing); designated GitHub successor of the lead maintainer's account | Keep the project running when the lead maintainer is unavailable: answer security reports and issues within the response times, merge fixes and cut releases (see [Continuity](#continuity)) |
 | **Maintainers** | none yet – [apply](#becoming-a-maintainer) | Review and merge pull requests, triage issues, help with releases | Review pull requests against [CONTRIBUTING.md](CONTRIBUTING.md) (tests, style, safety rules, public interface); triage and label issues; follow the Code of Conduct and enforce it in the spaces they moderate |
 | **Contributors** | everyone who opens an issue, a pull request or a compatibility report | Propose changes; every merged contribution is credited in the changelog | Follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md); add tests for new behaviour; report vulnerabilities privately |
 
@@ -63,8 +64,14 @@ months of working together.
 
 - Releases are built and published by GitHub Actions with PyPI Trusted Publishing, so they do not depend on
   anyone's laptop or personal tokens.
-- If the lead maintainer is unreachable for 90 days, the other maintainers may ask GitHub and PyPI to
-  transfer the project to them, pointing to this page.
+- Nobody is a single point of failure for day-to-day work: the deputy maintainer has write access to the
+  repository, so issues, pull requests and releases continue without the lead maintainer (releases need no
+  personal PyPI rights: the release workflow publishes through Trusted Publishing). A release is cut by pushing a `v*` tag on `main`; the release workflow does the rest.
+- If the lead maintainer does not respond for 7 days to an urgent matter (a security report, a broken
+  release), the deputy maintainer takes over the lead maintainer's tasks until they are back.
+- If the lead maintainer is unreachable for 90 days, the deputy maintainer and any other maintainers may ask
+  GitHub and PyPI to transfer the remaining administrative rights to them, pointing to this page. The deputy
+  maintainer is also the designated successor of the lead maintainer's GitHub account.
 - Should the project ever be discontinued, it will be announced in the README and the repository archived,
   so nobody depends on it unknowingly. The licence lets anyone continue it as a fork.
 
