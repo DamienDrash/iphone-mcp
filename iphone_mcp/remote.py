@@ -492,8 +492,19 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
     for name in ("mcp.server.streamable_http", "mcp.server.streamable_http_manager"):
         logging.getLogger(name).setLevel(logging.WARNING)
 
+    from . import autounlock, server
     from .server import conn
 
+    server.REMOTE = True
+    if autounlock.enabled(conn.udid):
+        print(
+            "Auto-unlock is on for this iPhone and "
+            + (
+                "allowed over remote access (IPHONE_MCP_AUTO_UNLOCK_REMOTE=1)."
+                if autounlock.remote_allowed()
+                else "off for remote access (set IPHONE_MCP_AUTO_UNLOCK_REMOTE=1 to allow it)."
+            )
+        )
     paths.register_client(os.getpid(), conn.udid)  # same iPhone key as the cleanup in server.py
     try:
         uvicorn.run(build_app(token, verifier=verifier, oauth=oauth_config), host=host, port=port, log_level="warning")

@@ -142,6 +142,44 @@ def _stop() -> int:
     return 0
 
 
+def _auto_unlock(action: str, udid: str | None) -> int:
+    import getpass
+
+    from . import autounlock
+    from .connection import Connection
+
+    udid = udid or Connection().udid
+    name = udid or "the default iPhone"
+    if action == "status":
+        print(f"Auto-unlock for {name}: {'on' if autounlock.enabled(udid) else 'off'}")
+        print(
+            "Over remote access (serve --http): "
+            + ("allowed" if autounlock.remote_allowed() else "off (IPHONE_MCP_AUTO_UNLOCK_REMOTE=1 allows it)")
+        )
+        return 0
+    if action == "off":
+        print(f"Auto-unlock for {name} is off" + (" – stored passcode deleted." if autounlock.clear(udid) else "."))
+        return 0
+    if not sys.stdin.isatty():
+        print("✗ Turn auto-unlock on in an interactive terminal.", file=sys.stderr)
+        return 2
+    print(autounlock.WARNING)
+    if input('Type "yes" to store the passcode for ' + name + ": ").strip().lower() != "yes":
+        print("Nothing changed.")
+        return 1
+    first = getpass.getpass("iPhone passcode (not shown): ")
+    if first != getpass.getpass("Again: "):
+        print("✗ The two entries differ; nothing changed.", file=sys.stderr)
+        return 1
+    try:
+        autounlock.store(udid, first)
+    except autounlock.AutoUnlockError as e:
+        print(f"✗ {e}", file=sys.stderr)
+        return 1
+    print(f"Auto-unlock for {name} is on. Turn it off any time: iphone-mcp auto-unlock off")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="iphone-mcp",
@@ -173,6 +211,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("selftest", help="exercise the tools on the iPhone with harmless actions")
     sub.add_parser("start", help="start WebDriverAgent without an MCP client")
     sub.add_parser("stop", help="stop WebDriverAgent")
+    p_unlock = sub.add_parser(
+        "auto-unlock",
+        help="let iphone-mcp enter the passcode when the iPhone is locked (off by default; read the warning)",
+    )
+    p_unlock.add_argument("action", choices=["on", "off", "status"])
+    p_unlock.add_argument("--udid", help="device UDID if several iPhones are set up")
     args = parser.parse_args(argv)
 
     if args.command == "setup":
@@ -189,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
         return _start()
     if args.command == "stop":
         return _stop()
+    if args.command == "auto-unlock":
+        return _auto_unlock(args.action, args.udid)
     if args.command == "serve" and args.http:
         from .remote import serve_http
 

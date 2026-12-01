@@ -11,7 +11,10 @@ described in [architecture.md](architecture.md); reporting a vulnerability: [SEC
    started it (stdio, no network port). Remote mode refuses every request without a valid shared token or a
    valid OAuth access token, and listens on `127.0.0.1` unless you choose otherwise.
 2. **No secrets typed or stored for the user.** iphone-mcp never types passwords, passcodes or payment data,
-   and never stores them. A locked iPhone has to be unlocked by a person.
+   and never stores them. A locked iPhone has to be unlocked by a person. The one exception is opt-in:
+   with auto-unlock turned on by the owner in a terminal, the iPhone passcode is kept in the OS credential
+   store and entered once per unlock; a failed attempt switches it off, remote use and the admin policy can
+   forbid it. Anyone who can use iphone-mcp can then unlock that phone – meant for test devices only.
 3. **Admin limits are enforced by the server.** With a policy file, tools outside the policy are removed and
    apps and URLs outside the allow-lists are refused; an unreadable or invalid policy stops the server.
 4. **Accountability in remote mode.** Every tool call and every rejected request is written to an audit log

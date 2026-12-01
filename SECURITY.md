@@ -5,7 +5,8 @@ iphone-mcp gives an AI agent control over a real phone. Please read the *Safety*
 - WebDriverAgent listens on port 8100 on the iPhone **without authentication** while it runs.
   Only run it on networks you trust and stop it when you are done (`iphone-mcp stop`).
   Never expose port 8100 to the internet; for remote use, use `iphone-mcp serve --http`, which requires a token.
-- iphone-mcp never stores passwords or passcodes and never types them.
+- iphone-mcp never stores passwords or passcodes and never types them – except the iPhone passcode when the owner
+  turns on the optional auto-unlock (`iphone-mcp auto-unlock on`); it is then kept in the OS credential store.
 - Remote mode logs tool names (never arguments) to an audit log, blocks an address after 10 failed sign-ins
   per minute, and can use company sign-in (OAuth) instead of a shared token. An optional admin policy limits
   which apps and tools an agent may use. See [docs/enterprise.md](docs/enterprise.md).

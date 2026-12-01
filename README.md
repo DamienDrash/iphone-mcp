@@ -403,9 +403,30 @@ their parameters and annotations**, the **CLI commands** and the **environment v
 This gives an AI agent hands on your real phone, with your accounts, messages and payment methods.
 
 - The server tells the agent to **ask before anything with real-world effect**: sending messages, purchases, payments, deleting data, changing account or security settings. Watch what it does anyway, and keep your client's tool approvals on.
-- iphone-mcp never types passwords or passcodes.
+- iphone-mcp never types passwords, and never a passcode unless you turn on **auto-unlock** yourself (below).
 - While WebDriverAgent runs, it listens on port 8100 on the iPhone **without authentication**. Use trusted networks only, and stop it when you're done (`iphone-mcp stop`).
 - For access from outside your network use `iphone-mcp serve --http` behind Tailscale or Cloudflare Tunnel ([Remote access](#-remote-access-support)), never port 8100 itself.
+
+### Auto-unlock (optional, off by default)
+
+For unattended test devices, iphone-mcp can enter the iPhone's passcode itself when the agent unlocks the
+phone. **This is a real risk on a personal phone:** whoever can use iphone-mcp – an agent, a prompt injection
+in a page it reads, anyone with your remote token – can then unlock it and act in every app. Use it only on
+test or company devices without personal data.
+
+```bash
+pip install 'iphone-mcp[auto-unlock]'   # or: uvx --with keyring iphone-mcp auto-unlock on
+iphone-mcp auto-unlock on               # shows the warning, asks for "yes" and the passcode twice
+iphone-mcp auto-unlock status
+iphone-mcp auto-unlock off
+```
+
+- The passcode is kept in the system's credential store (macOS Keychain, Windows Credential Manager, Secret
+  Service on Linux) – never in a file, a log or a tool result. Without a secure store it stays off.
+- **One attempt:** if the iPhone is still locked afterwards, auto-unlock switches itself off, so a wrong code
+  never counts towards iOS's erase limit.
+- Over `serve --http` it is off unless `IPHONE_MCP_AUTO_UNLOCK_REMOTE=1`; an admin policy can forbid it
+  (`auto_unlock = false`).
 
 What iphone-mcp does and does not protect against, and why: [docs/security-assurance.md](docs/security-assurance.md).
 See [SECURITY.md](SECURITY.md) for how to report vulnerabilities and how to verify releases, and the

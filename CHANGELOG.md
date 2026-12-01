@@ -21,6 +21,13 @@
   dependencies (`iphone-mcp-<version>.cdx.json`), signed and bound to the wheel and sdist with a GitHub
   attestation. CI builds it on every change (`scripts/sbom.sh`). How to verify: [SECURITY.md](SECURITY.md).
 
+- **Auto-unlock (optional, off by default):** `iphone-mcp auto-unlock on|off|status` lets iphone-mcp enter
+  the passcode when `iphone_lock(action='unlock')` finds the iPhone locked. Turned on only in an interactive
+  terminal after a risk warning; the passcode is kept in the OS credential store via the optional
+  `keyring` package (`pip install 'iphone-mcp[auto-unlock]'`), never in a file or tool result. One attempt:
+  a wrong code switches it off. Off over `serve --http` unless `IPHONE_MCP_AUTO_UNLOCK_REMOTE=1`; the admin
+  policy can forbid it with `auto_unlock = false`.
+
 ### Security
 
 - The usbmux route to WebDriverAgent (cable, and Wi-Fi sync with `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`) now goes

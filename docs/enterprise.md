@@ -35,6 +35,7 @@ allowed_urls = ["myapp://", "https://staging.example.com/"]    # prefixes iphone
 | `allowed_apps` | `iphone_launch_app` / `iphone_close_app` only accept these bundle IDs. Taps, swipes, scrolling, pinching and typing only work while one of them is in front (not on the home screen or in another app). System panels (`iphone_swipe(system=…)`: Control Center, notifications) are off. Looking (screenshots, UI tree, app list) is not limited – use `deny_tools` for that. |
 | `deny_tools` | These tools disappear from the server; the agent never sees them, and `iphone_batch` cannot run them either. Unknown names are an error. To allow only single steps, add `iphone_batch`; to keep the agent on one iPhone, set `IPHONE_MCP_UDID` (then `iphone_select_device` refuses to switch). |
 | `allowed_urls` | `iphone_open_url` only opens URLs that start with one of these prefixes. With `allowed_apps` but without `allowed_urls`, `iphone_open_url` is switched off, because a link can open any app. |
+| `auto_unlock` | `false` forbids [auto-unlock](../README.md#auto-unlock-optional-off-by-default): iphone-mcp never enters a stored passcode, even if someone turned it on for this iPhone. Default `true` (it is still off until the owner turns it on). |
 
 Example – “the agent may only test our TestFlight build”:
 

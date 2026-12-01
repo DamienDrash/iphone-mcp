@@ -19,7 +19,7 @@ from mcp.types import ToolAnnotations
 from PIL import Image as PILImage
 from pydantic import BaseModel, Field
 
-from . import paths
+from . import autounlock, paths
 from . import policy as _policy
 from .connection import Connection, coredevice_devices, usbmux_devices_all
 from .wda import WDAClient, WDAConnectionError, WDAError
@@ -36,7 +36,8 @@ mcp = MCPServer(
         "(iphone_tap_text / iphone_tap / iphone_swipe / iphone_type) → iphone_wait_for or look again. "
         "For a sequence you are sure of, iphone_batch runs several steps in one call. "
         "If there is no connection, call iphone_start_agent first. While connected, the screen is kept from "
-        "auto-locking (iphone_keep_awake). If the iPhone is locked, a passcode must be entered by the user. Ask the user before anything with real-world effect "
+        "auto-locking (iphone_keep_awake). If the iPhone is locked, call iphone_lock(action='unlock'); if it still needs a "
+        "passcode, the user must enter it. Ask the user before anything with real-world effect "
         "(sending messages, purchases, payments, deleting data, changing account or security settings)."
     ),
 )
@@ -115,6 +116,7 @@ async def _wda() -> WDAClient:
 
 
 POLICY: _policy.Policy | None = None  # optional admin policy, set by apply_policy() at startup
+REMOTE = False  # True under `iphone-mcp serve --http`
 
 
 async def _guard(tool: str, w: WDAClient) -> None:
@@ -856,20 +858,60 @@ async def iphone_lock(
 ) -> str:
     """Lock the iPhone, or wake and unlock it.
 
-    'unlock' only completes on phones without a passcode; with a passcode or Face ID it wakes the screen
-    and reports that the user must unlock – never try to enter a passcode. Use iphone_status to see the
-    current lock state and iphone_keep_awake to prevent auto-lock."""
+    'unlock' completes on phones without a passcode, or when the owner turned on auto-unlock in a terminal
+    (then iphone-mcp enters the stored passcode itself, once). Otherwise it wakes the screen and reports that
+    the user must unlock – never try to enter a passcode yourself. Use iphone_status to see the current lock
+    state and iphone_keep_awake to prevent auto-lock."""
     try:
         w = await _wda()
         if action == "lock":
             await w.lock()
             return "Locked."
         await w.unlock()
-        if await w.is_locked():
+        if not await w.is_locked():
+            return "Unlocked."
+        code = _auto_unlock_code()
+        if code is None:
             return "Screen is on, but a passcode / Face ID is required — ask the user to unlock the iPhone."
-        return "Unlocked."
+        return await _enter_passcode(w, code)
     except WDAError as e:
         return _err(e)
+
+
+def _auto_unlock_code() -> str | None:
+    """The stored passcode, if the owner turned auto-unlock on and neither the policy nor remote mode forbids it."""
+    if POLICY is not None and not POLICY.auto_unlock:
+        return None
+    if REMOTE and not autounlock.remote_allowed():
+        return None
+    return autounlock.passcode(conn.udid)
+
+
+async def _enter_passcode(w: WDAClient, code: str) -> str:
+    """Type the passcode on the lock screen, once. Error texts never contain the code."""
+    failed = "Auto-unlock could not enter the passcode"
+    try:
+        await asyncio.sleep(0.8)  # the passcode screen slides in after the unlock swipe
+        if code.isdigit():
+            for digit in code:
+                keys = await w.find_elements("accessibility id", digit)
+                if not keys:
+                    return f"{failed}: no passcode keypad on screen. Ask the user to unlock the iPhone."
+                r = await w.element_rect(keys[0])
+                await w.tap(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
+        else:
+            await w.type_text(code + "\n")
+        await asyncio.sleep(1.5)
+        locked = await w.is_locked()
+    except WDAError:
+        return f"{failed}. Ask the user to unlock the iPhone."
+    if locked:
+        autounlock.clear(conn.udid)  # never a second try: iOS may erase the phone after repeated wrong codes
+        return (
+            "Auto-unlock entered the stored passcode once, but the iPhone is still locked, so auto-unlock was "
+            "switched off. Ask the user to unlock it (and to run `iphone-mcp auto-unlock on` again if the code changed)."
+        )
+    return "Unlocked with the stored passcode (auto-unlock)."
 
 
 @mcp.tool(annotations=_ann("Handle alert", read_only=False))
