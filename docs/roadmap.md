@@ -34,7 +34,8 @@ and offers to help are welcome as [issues](https://github.com/DamienDrash/iphone
 
 These are deliberate decisions, mostly for safety:
 
-- **Typing passwords, passcodes or payment data**, or unlocking a passcode-protected iPhone. A person does that.
+- **Typing passwords or payment data.** A person does that. The only passcode iphone-mcp ever enters is the
+  iPhone's own, and only with the opt-in auto-unlock meant for test devices.
 - **Bypassing iOS security**: no jailbreak, no private entitlements, no disabling of iOS protections.
 - **Telemetry or any data sent to the maintainer** or third parties.
 - **A hosted service run by the project.** iphone-mcp runs on your own computer next to your own iPhone.

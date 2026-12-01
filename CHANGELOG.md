@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 1.3.0 – 2026-12-01 · batch, more gestures, 12 languages
+
+Six new tools – among them several steps in one call, drag and drop and system alerts – an optional
+auto-unlock for test devices, a command line in 12 languages, and fixes for iOS 27. All changes are additive:
+existing agents and prompts keep working.
+
+**Before you upgrade:**
+
+- Nothing is required. Auto-unlock stays off until you turn it on with `iphone-mcp auto-unlock on`.
+- `iphone_set_clipboard` switches the screen to WebDriverAgent for about a second and back (iOS 27 only lets
+  the app in front write the clipboard).
+- The command line now follows your system language; `IPHONE_MCP_LANG=en` keeps it in English.
+
 ### Added
 
 - **`iphone_batch`:** up to 50 steps in one call, each a normal tool call with the same argument checks and
