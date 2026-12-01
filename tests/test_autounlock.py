@@ -87,6 +87,17 @@ class LockScreen(FakeWDA):
         if path.startswith(f"{s}/element/k") and path.endswith("/rect"):
             d = int(path.split("/")[4][1:])
             return self._v({"x": 40 * d, "y": 500, "width": 30, "height": 30})
+        if path == f"{s}/wda/unlock":
+            self.calls.append(("POST", path, None))
+            return httpx.Response(
+                500,
+                json={
+                    "value": {
+                        "error": "unknown error",
+                        "message": "Timed out while waiting until the screen gets unlocked",
+                    }
+                },
+            )
         if path == f"{s}/actions":
             import json
 

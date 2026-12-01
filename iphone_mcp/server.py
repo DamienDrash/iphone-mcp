@@ -867,7 +867,10 @@ async def iphone_lock(
         if action == "lock":
             await w.lock()
             return "Locked."
-        await w.unlock()
+        try:
+            await w.unlock()
+        except WDAError:
+            pass  # with a passcode, WebDriverAgent wakes the screen and then times out waiting for the unlock
         if not await w.is_locked():
             return "Unlocked."
         code = _auto_unlock_code()

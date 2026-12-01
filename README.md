@@ -435,6 +435,8 @@ iphone-mcp auto-unlock off
 
 - The passcode is kept in the system's credential store (macOS Keychain, Windows Credential Manager, Secret
   Service on Linux) – never in a file, a log or a tool result. Without a secure store it stays off.
+- **Experimental:** entering the code on the lock-screen keypad has not been verified on a device yet;
+  reports welcome.
 - **One attempt:** if the iPhone is still locked afterwards, auto-unlock switches itself off, so a wrong code
   never counts towards iOS's erase limit.
 - Over `serve --http` it is off unless `IPHONE_MCP_AUTO_UNLOCK_REMOTE=1`; an admin policy can forbid it

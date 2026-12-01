@@ -25,7 +25,8 @@
   the passcode when `iphone_lock(action='unlock')` finds the iPhone locked. Turned on only in an interactive
   terminal after a risk warning; the passcode is kept in the OS credential store via the optional
   `keyring` package (`pip install 'iphone-mcp[auto-unlock]'`), never in a file or tool result. One attempt:
-  a wrong code switches it off. Off over `serve --http` unless `IPHONE_MCP_AUTO_UNLOCK_REMOTE=1`; the admin
+  a wrong code switches it off. **Experimental:** entering the code on the lock-screen keypad is not yet
+  verified on a device. Off over `serve --http` unless `IPHONE_MCP_AUTO_UNLOCK_REMOTE=1`; the admin
   policy can forbid it with `auto_unlock = false`.
 
 - **Command line in 12 languages:** setup, doctor, selftest, auto-unlock and the remote banner speak English,
