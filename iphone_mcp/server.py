@@ -544,6 +544,22 @@ async def iphone_tap(
         return _err(e)
 
 
+BOTTOM_EDGE = 34  # home indicator: touches there go to iOS, not the app
+SCROLL_ABOVE = 0.9  # an element reaching into the bottom 10 % of the screen is scrolled up before tapping
+
+
+def tap_point(r: dict, size: tuple[int, int]) -> tuple[float, float] | None:
+    """Center of the part of an element that is on screen and above the home indicator, or None.
+
+    A list row cut off at the bottom of the screen has its center under the home indicator, where iOS
+    swallows the touch (seen on iOS 27 with the Settings list)."""
+    top = max(r["y"], 0)
+    bottom = min(r["y"] + r["height"], size[1] - BOTTOM_EDGE)
+    if bottom - top < 6:
+        return None
+    return r["x"] + r["width"] / 2, (top + bottom) / 2
+
+
 @mcp.tool(annotations=_ann("Tap element by text", read_only=False))
 @recovering
 async def iphone_tap_text(
@@ -584,7 +600,25 @@ async def iphone_tap_text(
         if index >= len(hits):
             return f"Only {len(hits)} matches for “{text}”; nothing was tapped."
         r = hits[index]
-        cx, cy = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+        size = await w.window_size()
+        scrolled = ""
+        if r["y"] + r["height"] > size[1] * SCROLL_ABOVE:
+            # Cut off at the bottom (iOS 27 puts the home indicator and often a search bar there): scroll up first.
+            sw, sh = size
+            dy = min(r["y"] + r["height"] / 2 - sh * 0.5, sh * 0.4)
+            await w.swipe(sw / 2, sh * 0.6, sw / 2, sh * 0.6 - dy, 400)
+            await asyncio.sleep(0.6)
+            hits = await _visible_matches(w, text, exact)
+            if index >= len(hits):
+                return f"“{text}” moved out of view while scrolling it up; nothing was tapped."
+            r, scrolled = hits[index], " after scrolling it into view"
+        point = tap_point(r, size)
+        if point is None:
+            return (
+                f"“{text}” is off screen or under the home indicator; nothing was tapped. "
+                "Scroll it into view with iphone_scroll first."
+            )
+        cx, cy = point
         if gesture == "double":
             await w.double_tap(cx, cy)
             done = "Double-tapped"
@@ -594,7 +628,7 @@ async def iphone_tap_text(
         else:
             await w.tap(cx, cy)
             done = "Tapped"
-        return f"{done} “{text}” at ({cx:.0f}, {cy:.0f}) — match {index + 1} of {len(hits)}."
+        return f"{done} “{text}” at ({cx:.0f}, {cy:.0f}){scrolled} — match {index + 1} of {len(hits)}."
     except WDAError as e:
         return _err(e)
 
@@ -968,13 +1002,37 @@ async def iphone_set_clipboard(
     """Put text on the iPhone's clipboard, so it can be pasted (long-press a field → Paste).
 
     Faster than iphone_type for long text and keeps formatting such as line breaks. It replaces what the user
-    had copied. Reading the clipboard is deliberately not offered: it often holds passwords or private text."""
+    had copied. iOS only lets the automation agent write the clipboard while it is in front, so the screen
+    switches to it for about a second and then back to the app that was open. Reading the clipboard is
+    deliberately not offered: it often holds passwords or private text."""
     try:
         w = await _wda()
-        await w.set_pasteboard(text)
-        return f"Clipboard set ({len(text)} characters)."
+        runner = paths.wda_config(conn.udid).get("runner_bundle_id")
+        if not runner:  # e.g. IPHONE_MCP_WDA_URL without setup: try in the background, unverified
+            await w.set_pasteboard(text)
+            return f"Clipboard set ({len(text)} characters), not verified: the agent app is unknown."
+        previous = str((await w.active_app()).get("bundleId") or "")
+        await w.launch_app(runner)
+        try:
+            await w.set_pasteboard(text)
+            stored = await w.get_pasteboard()  # only compared, never returned
+        finally:
+            if previous and previous not in HOME_APPS:
+                await w.launch_app(previous)
+            else:
+                await w.home()
+            for _ in range(10):  # the switch back takes a moment; the next step must not act on the agent app
+                if (await w.active_app()).get("bundleId") != runner:
+                    break
+                await asyncio.sleep(0.2)
+        if stored != text:
+            return "Error: iOS did not accept the new clipboard content."
+        return f"Clipboard set ({len(text)} characters) and checked."
     except WDAError as e:
         return _err(e)
+
+
+HOME_APPS = {"com.apple.springboard", "com.apple.Spotlight"}  # not launchable: return to the home screen
 
 
 # ---------------------------------------------------------------- apps

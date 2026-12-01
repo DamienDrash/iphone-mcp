@@ -283,3 +283,8 @@ class WDAClient:
     async def set_pasteboard(self, text: str) -> None:
         content = base64.b64encode(text.encode()).decode()
         await self.s("POST", "/wda/setPasteboard", {"content": content, "contentType": "plaintext"})
+
+    async def get_pasteboard(self) -> str:
+        """Only works while WebDriverAgent is in front (iOS 27)."""
+        value = await self.s("POST", "/wda/getPasteboard", {"contentType": "plaintext"})
+        return base64.b64decode(value or "").decode("utf-8", "replace")

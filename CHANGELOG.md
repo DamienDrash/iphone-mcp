@@ -12,8 +12,9 @@
 - **`iphone_drag`:** touch and hold, then drag and drop – move home-screen icons, reorder rows, drag text.
 - **`iphone_tap_text`** can double-tap and long-press (`gesture`, `hold_seconds`), e.g. for context menus.
 - **`iphone_alert`:** read, accept or dismiss an alert or permission dialog, or tap a named button.
-- **`iphone_set_clipboard`:** put text on the clipboard for pasting. Reading the clipboard is deliberately
-  not offered.
+- **`iphone_set_clipboard`:** put text on the clipboard for pasting, checked afterwards. iOS 27 only lets the
+  automation agent write the clipboard while it is in front, so the screen switches to it for about a second
+  and back. Reading the clipboard is deliberately not offered.
 - **`iphone_list_devices`** and **`iphone_select_device`:** list reachable iPhones and switch the server to
   another set-up iPhone. Switching is refused when `IPHONE_MCP_UDID` pins the server to one iPhone.
 
@@ -43,6 +44,13 @@
   `iphone_mcp/forwarder.py`.
 
 ### Fixed
+
+- **iOS 27:** `iphone_tap_text` scrolls an element that reaches into the bottom tenth of the screen into view
+  before tapping. Its center was under the home indicator or the new bottom search bar, where iOS swallowed
+  the tap (the Settings list in `iphone-mcp selftest` failed there). An element that stays under the home
+  indicator is not tapped.
+- `iphone_lock(action='unlock')` on an iPhone with a passcode returned WebDriverAgent's timeout error instead
+  of asking the user to unlock it.
 
 - The 1.2.0 source distribution contained the test suite's `.hypothesis/` example database (test inputs
   only, no secrets), which also made it differ from a local rebuild; the wheel was not affected. Releases

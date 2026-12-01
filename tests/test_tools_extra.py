@@ -11,12 +11,16 @@ import pytest
 from iphone_mcp import paths, remote, server
 from tests.test_tools import SID, FakeWDA, pointer_steps, run
 
+RUNNER = "com.example.wda.xctrunner"
+
 
 class AlertWDA(FakeWDA):
     def __init__(self) -> None:
         super().__init__()
         self.alert: str | None = None
         self.buttons = ["Don’t Allow", "Allow"]
+        self.front = "com.apple.Preferences"
+        self.pasteboard = ""
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         s = f"/session/{SID}"
@@ -27,6 +31,17 @@ class AlertWDA(FakeWDA):
             return self._v(self.alert)
         if request.url.path == f"{s}/wda/alert/buttons":
             return self._v(self.buttons)
+        if request.url.path == "/wda/activeAppInfo":
+            return self._v({"bundleId": self.front})
+        if request.url.path == f"{s}/wda/getPasteboard":
+            return self._v(base64.b64encode(self.pasteboard.encode()).decode())
+        if request.url.path == f"{s}/wda/setPasteboard":
+            if self.front == RUNNER:  # iOS 27: only the app in front can write the clipboard
+                self.pasteboard = base64.b64decode(json.loads(request.content)["content"]).decode()
+        if request.url.path == f"{s}/wda/apps/launch":
+            self.front = json.loads(request.content)["bundleId"]
+        if request.url.path == "/wda/homescreen":
+            self.front = "com.apple.springboard"
         return super().handler(request)
 
 
@@ -72,10 +87,28 @@ def test_alert_read_accept_and_missing(awda):
     assert run(server.iphone_alert("accept", button="Maybe")).startswith("Error: no button")
 
 
-def test_set_clipboard_sends_base64(awda):
-    assert run(server.iphone_set_clipboard("héllo\nworld")) == "Clipboard set (11 characters)."
+def test_set_clipboard_brings_the_agent_to_front_and_returns(awda, monkeypatch):
+    monkeypatch.setattr(server.paths, "wda_config", lambda udid: {"runner_bundle_id": RUNNER})
+    assert run(server.iphone_set_clipboard("héllo\nworld")) == "Clipboard set (11 characters) and checked."
     body = awda.posted("/wda/setPasteboard")[-1]
     assert base64.b64decode(body["content"]).decode() == "héllo\nworld"
+    assert [b["bundleId"] for b in awda.posted("/wda/apps/launch")] == [RUNNER, "com.apple.Preferences"]
+    assert awda.front == "com.apple.Preferences" and awda.pasteboard == "héllo\nworld"
+
+
+def test_set_clipboard_from_the_home_screen_goes_back_home(awda, monkeypatch):
+    monkeypatch.setattr(server.paths, "wda_config", lambda udid: {"runner_bundle_id": RUNNER})
+    awda.front = "com.apple.springboard"
+    assert run(server.iphone_set_clipboard("x")).endswith("and checked.")
+    assert awda.front == "com.apple.springboard"
+
+
+def test_set_clipboard_reports_when_ios_refuses(awda, monkeypatch):
+    monkeypatch.setattr(server.paths, "wda_config", lambda udid: {"runner_bundle_id": "com.other"})
+    assert run(server.iphone_set_clipboard("x")) == "Error: iOS did not accept the new clipboard content."
+    assert awda.front == "com.apple.Preferences"
+    monkeypatch.setattr(server.paths, "wda_config", lambda udid: {})
+    assert "not verified" in run(server.iphone_set_clipboard("x"))
 
 
 def S(tool, **kw):  # noqa: N802 - short step builder
@@ -204,3 +237,30 @@ def test_audit_lists_the_tools_of_a_batch():
     big = {"method": "tools/call", "params": {"name": "iphone_batch", "arguments": {"steps": [{}] * 60}}}
     steps = remote.call_details(json.dumps(big).encode())[0][1]
     assert len(steps) == 51 and steps[-1] == "(+10 more)"
+
+
+def test_tap_point_avoids_the_home_indicator():
+    size = (430, 932)
+    assert server.tap_point({"x": 0, "y": 100, "width": 400, "height": 40}, size) == (200, 120)
+    assert server.tap_point({"x": 20, "y": 888, "width": 390, "height": 53}, size) == (215, 893)
+    assert server.tap_point({"x": 20, "y": -30, "width": 390, "height": 60}, size) == (215, 15)
+    assert server.tap_point({"x": 20, "y": 900, "width": 390, "height": 53}, size) is None
+
+
+def test_tap_text_scrolls_an_element_at_the_bottom_into_view(awda):
+    awda.element_rounds = [["e1"], ["e2"]]
+    awda.elements["e1"] = {"x": 20, "y": 888, "width": 390, "height": 53}
+    awda.elements["e2"] = {"x": 20, "y": 600, "width": 390, "height": 53}
+    out = run(server.iphone_tap_text("General"))
+    assert out == "Tapped “General” at (215, 626) after scrolling it into view — match 1 of 1."
+    scroll, tap = (pointer_steps(b) for b in awda.posted("/actions"))
+    assert scroll[0]["y"] > scroll[3]["y"]  # finger moved up = content moved up
+    assert tap[0]["y"] == 626.5
+
+
+def test_tap_text_refuses_an_element_still_under_the_home_indicator(awda):
+    awda.element_rounds = [["e1"]]
+    awda.elements["e1"] = {"x": 20, "y": 905, "width": 390, "height": 53}
+    out = run(server.iphone_tap_text("General"))
+    assert "under the home indicator" in out
+    assert len(awda.posted("/actions")) == 1  # only the scroll, no tap
