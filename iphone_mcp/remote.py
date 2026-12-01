@@ -29,6 +29,7 @@ from mcp.server.auth.routes import build_resource_metadata_url
 from pydantic import AnyHttpUrl
 
 from . import paths
+from .i18n import t
 from .oauth import OAuthConfig
 
 TOKEN_ENV = "IPHONE_MCP_TOKEN"
@@ -464,28 +465,27 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
 
     shown = f"[{host}]" if ":" in host else host
     url = f"http://{shown}:{port}/mcp"
-    print(f"iphone-mcp remote mode: {url} (Streamable HTTP)")
+    print(t("remote.mode", url=url))
     if oauth_config:
-        print(f"Sign-in: company accounts from {oauth_config.issuer} (audience {oauth_config.audience})")
-        print(f"Public address: {oauth_config.public_url}")
+        print(t("remote.oauth_signin", issuer=oauth_config.issuer, audience=oauth_config.audience))
+        print(t("remote.public_url", url=oauth_config.public_url))
         if oauth_config.scopes:
-            print(f"Required scopes: {' '.join(oauth_config.scopes)}")
+            print(t("remote.scopes", scopes=" ".join(oauth_config.scopes)))
     elif created:
-        print(f"New access token (stored in {TOKEN_FILE}, shown only now):\n\n    {token}\n")
-        print("Connect from another machine, e.g. through Tailscale (see README 'Remote access'):")
+        print(t("remote.new_token", file=TOKEN_FILE, token=token))
+        print(t("remote.connect_hint"))
         print(f'    claude mcp add --transport http iphone https://<host>/mcp --header "Authorization: Bearer {token}"')
     elif os.environ.get(TOKEN_ENV):
-        print(f"Access token: from {TOKEN_ENV}")
+        print(t("remote.token_env", env=TOKEN_ENV))
     else:
-        print(f"Access token: stored in {TOKEN_FILE} (new one: --new-token)")
+        print(t("remote.token_file", file=TOKEN_FILE))
     if summary:
         print(summary)
     if trusted:
-        print("Behind a tunnel: the client address comes from the tunnel's header (IPHONE_MCP_TRUSTED_PROXY).")
+        print(t("remote.behind_tunnel"))
     if not is_loopback(host):
-        print(f"! Listening on {host}: reachable from every network this computer is in. Prefer the default")
-        print("  127.0.0.1 behind Tailscale Serve or Cloudflare Tunnel. Never expose port 8100 (WebDriverAgent).")
-    print(f"Tool calls are logged to {AUDIT_LOG} (JSON lines). Health check: {HEALTH_PATH}. Stop with Ctrl+C.")
+        print(t("remote.exposed", host=host))
+    print(t("remote.audit", file=AUDIT_LOG, health=HEALTH_PATH))
     sys.stdout.flush()
 
     # Session IDs in the SDK's info lines work like short-lived credentials: keep them out of the terminal.
@@ -497,14 +497,7 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
 
     server.REMOTE = True
     if autounlock.enabled(conn.udid):
-        print(
-            "Auto-unlock is on for this iPhone and "
-            + (
-                "allowed over remote access (IPHONE_MCP_AUTO_UNLOCK_REMOTE=1)."
-                if autounlock.remote_allowed()
-                else "off for remote access (set IPHONE_MCP_AUTO_UNLOCK_REMOTE=1 to allow it)."
-            )
-        )
+        print(t("unlock.remote_banner_allowed" if autounlock.remote_allowed() else "unlock.remote_banner_off"))
     paths.register_client(os.getpid(), conn.udid)  # same iPhone key as the cleanup in server.py
     try:
         uvicorn.run(build_app(token, verifier=verifier, oauth=oauth_config), host=host, port=port, log_level="warning")

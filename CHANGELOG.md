@@ -28,6 +28,11 @@
   a wrong code switches it off. Off over `serve --http` unless `IPHONE_MCP_AUTO_UNLOCK_REMOTE=1`; the admin
   policy can forbid it with `auto_unlock = false`.
 
+- **Command line in 12 languages:** setup, doctor, selftest, auto-unlock and the remote banner speak English,
+  Chinese, Hindi, Spanish, Arabic, French, Bengali, Portuguese, Russian, Indonesian, Bulgarian and German –
+  from the system language or `IPHONE_MCP_LANG`. MCP tool texts stay English for the model. Translations made
+  with AI help; corrections welcome.
+
 ### Security
 
 - The usbmux route to WebDriverAgent (cable, and Wi-Fi sync with `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`) now goes

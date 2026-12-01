@@ -328,6 +328,8 @@ claude mcp add iphone-b -e IPHONE_MCP_UDID=<udid-b> -- uvx iphone-mcp
   start the servers, since it rebuilds that shared build.
 - A server without `IPHONE_MCP_UDID` controls the iPhone you ran `setup` for last, as before.
 - `iphone_status` names the iPhone (name, model and UDID) a server controls.
+- Within one server, `iphone_list_devices` lists every reachable iPhone and `iphone_select_device` switches to
+  another set-up one – handy when one agent works with several phones one after the other.
 - Separate config directories per iPhone (`IPHONE_MCP_CONFIG_DIR`) are no longer needed.
 
 Tested so far with one physical iPhone per server; two physical iPhones at once have not been tested yet.
@@ -344,12 +346,22 @@ Reports are welcome.
 | `iphone-mcp setup --prebuilt` · `--ipa FILE` | Without Xcode: download the prebuilt app / install a signed one |
 | `iphone-mcp selftest` | Try the tools on the iPhone with harmless actions (Settings, scrolling, back) |
 | `iphone-mcp start` · `stop` | Start / stop WebDriverAgent without an MCP client |
+| `iphone-mcp auto-unlock on` · `off` · `status` | Optional automatic unlock for test devices ([read the warning](#auto-unlock-optional-off-by-default)) |
+
+The command line speaks **12 languages**: English, 中文, हिन्दी, Español, العربية, Français, বাংলা,
+Português, Русский, Bahasa Indonesia, Български and Deutsch – the ten most spoken languages plus Bulgarian and
+German. It follows your system language; `IPHONE_MCP_LANG=bg` (or `zh`, `hi`, `es`, `ar`, `fr`, `bn`, `pt`,
+`ru`, `id`, `de`, `en`) picks one. The MCP tools stay in English on purpose: the model reads them and works
+best with one stable language, and it answers you in yours anyway. The translations were made with AI help;
+corrections from native speakers are very welcome (`iphone_mcp/locales/<lang>.json`).
 
 ## ⚙️ Configuration
 
 | Environment variable | Meaning |
 |---|---|
-| `IPHONE_MCP_UDID` | The iPhone this server controls; one server per iPhone (see [Several iPhones](#-several-iphones)) |
+| `IPHONE_MCP_UDID` | The iPhone this server controls; one server per iPhone (see [Several iPhones](#-several-iphones)). Also stops `iphone_select_device` from switching |
+| `IPHONE_MCP_LANG` | Language of the command line: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `bn`, `pt`, `ru`, `id`, `bg`, `de` (default: system language) |
+| `IPHONE_MCP_AUTO_UNLOCK_REMOTE` | `0` (default). `1` lets auto-unlock work over `serve --http` too |
 | `IPHONE_MCP_MODE` | `auto` (default), `usb` or `wifi` |
 | `IPHONE_MCP_ALLOW_PLAIN_WIFI` | `0` (default). `1` also allows the two unencrypted Wi-Fi routes to WebDriverAgent – usbmux over Wi-Fi sync and the iPhone's last known Wi-Fi IP. Only on networks you trust; the Xcode tunnel and the pymobiledevice3 tunnel are encrypted and need no opt-in |
 | `IPHONE_MCP_WDA_URL` | Fixed WebDriverAgent address, e.g. `http://192.168.1.42:8100` |

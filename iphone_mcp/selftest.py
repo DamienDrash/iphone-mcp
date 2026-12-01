@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from . import server
+from .i18n import t
 
 SETTINGS = "com.apple.Preferences"
 GENERAL = "com.apple.settings.general"
@@ -34,25 +35,33 @@ def _ok(result: Any) -> bool:
 
 async def _run() -> int:
     steps: list[tuple[str, Callable[[], Awaitable[Any]], Callable[[Any], bool] | None]] = [
-        ("Start / connect agent", server.iphone_start_agent, lambda r: "running" in _text(r)),
-        ("Status: unlocked", server.iphone_status, lambda r: "Locked: no" in _text(r)),
-        ("Screenshot", lambda: server.iphone_screenshot(quality=40), lambda r: isinstance(r, list) and len(r) >= 2),
-        ("Home button", lambda: server.iphone_press_button("home"), None),
-        ("UI tree", server.iphone_ui_tree, lambda r: "[" in _text(r)),
-        ("Close Settings (fresh start)", lambda: server.iphone_close_app(SETTINGS), None),
-        ("Launch Settings", lambda: server.iphone_launch_app(SETTINGS), None),
-        ("Wait for 'General'", lambda: server.iphone_wait_for(GENERAL, timeout=10, exact=True), None),
-        ("Scroll down", lambda: server.iphone_scroll("down", 0.3), None),
-        ("Scroll up", lambda: server.iphone_scroll("up", 0.3), None),
-        ("Tap 'General' by identifier", lambda: server.iphone_tap_text(GENERAL, exact=True), None),
-        ("Wait until list is left", lambda: server.iphone_wait_for(GENERAL, timeout=10, gone=True, exact=True), None),
-        ("Tap back button", lambda: server.iphone_tap_text("BackButton", exact=True), None),
-        ("Wait for 'General' again", lambda: server.iphone_wait_for(GENERAL, timeout=10, exact=True), None),
-        ("Keep-awake on", lambda: server.iphone_keep_awake(True), None),
-        ("Close Settings", lambda: server.iphone_close_app(SETTINGS), None),
-        ("Home button", lambda: server.iphone_press_button("home"), None),
+        (t("selftest.step.start"), server.iphone_start_agent, lambda r: "running" in _text(r)),
+        (t("selftest.step.status"), server.iphone_status, lambda r: "Locked: no" in _text(r)),
+        (
+            t("selftest.step.screenshot"),
+            lambda: server.iphone_screenshot(quality=40),
+            lambda r: isinstance(r, list) and len(r) >= 2,
+        ),
+        (t("selftest.step.home"), lambda: server.iphone_press_button("home"), None),
+        (t("selftest.step.ui_tree"), server.iphone_ui_tree, lambda r: "[" in _text(r)),
+        (t("selftest.step.close_fresh"), lambda: server.iphone_close_app(SETTINGS), None),
+        (t("selftest.step.launch"), lambda: server.iphone_launch_app(SETTINGS), None),
+        (t("selftest.step.wait_general"), lambda: server.iphone_wait_for(GENERAL, timeout=10, exact=True), None),
+        (t("selftest.step.scroll_down"), lambda: server.iphone_scroll("down", 0.3), None),
+        (t("selftest.step.scroll_up"), lambda: server.iphone_scroll("up", 0.3), None),
+        (t("selftest.step.tap_general"), lambda: server.iphone_tap_text(GENERAL, exact=True), None),
+        (
+            t("selftest.step.wait_left"),
+            lambda: server.iphone_wait_for(GENERAL, timeout=10, gone=True, exact=True),
+            None,
+        ),
+        (t("selftest.step.back"), lambda: server.iphone_tap_text("BackButton", exact=True), None),
+        (t("selftest.step.wait_again"), lambda: server.iphone_wait_for(GENERAL, timeout=10, exact=True), None),
+        (t("selftest.step.keep_awake"), lambda: server.iphone_keep_awake(True), None),
+        (t("selftest.step.close"), lambda: server.iphone_close_app(SETTINGS), None),
+        (t("selftest.step.home"), lambda: server.iphone_press_button("home"), None),
     ]
-    optional = [("App list (needs cable or Wi-Fi sync)", lambda: server.iphone_list_apps(SETTINGS))]
+    optional = [(t("selftest.step.app_list"), lambda: server.iphone_list_apps(SETTINGS))]
 
     started_here = False
     try:
@@ -62,7 +71,7 @@ async def _run() -> int:
     server.conn.owner = "cli"
 
     failed = 0
-    print("iphone-mcp selftest – harmless actions only (Settings app, scrolling, back navigation)\n")
+    print(t("selftest.heading"))
     for name, call, check in steps:
         t0 = time.monotonic()
         try:
@@ -75,12 +84,12 @@ async def _run() -> int:
         print(f"{mark} {name:<34} {time.monotonic() - t0:5.1f}s  {detail[:110]}")
         if "is locked" in detail or "SleepLockScreen" in detail or "could not be, unlocked" in detail:
             failed += 1  # an interrupted run never counts as passed
-            print("\nStopped: the iPhone locked itself during the test. Unlock it, keep it awake and run again.")
+            print(t("selftest.stopped_locked"))
             break
         if not ok:
             failed += 1
-            if name.startswith(("Start", "Status")):
-                print("\nStopped: the agent is not usable yet (see the message above).")
+            if name in (t("selftest.step.start"), t("selftest.step.status")):
+                print(t("selftest.stopped_agent"))
                 break
     else:
         for name, call in optional:
@@ -90,9 +99,8 @@ async def _run() -> int:
 
     if started_here:
         await server.conn.stop_wda()
-    print(f"\n{'All checks passed.' if not failed else f'{failed} check(s) failed.'}")
-    print("Not exercised (they change things on purpose): iphone_type, iphone_open_url, iphone_lock, iphone_pinch,")
-    print("double tap / long press, iphone_swipe at arbitrary positions.")
+    print("\n" + (t("selftest.all_passed") if not failed else t("selftest.failed", count=failed)))
+    print(t("selftest.not_exercised"))
     return 1 if failed else 0
 
 

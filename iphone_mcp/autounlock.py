@@ -16,25 +16,9 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from .i18n import t
+
 SERVICE = "iphone-mcp"
-INSTALL_HINT = (
-    "Auto-unlock needs the keyring package: pip install 'iphone-mcp[auto-unlock]' (or uvx --with keyring iphone-mcp)."
-)
-WARNING = """\
-Automatic unlock – read this first
-
-With auto-unlock on, iphone-mcp enters your iPhone's passcode by itself whenever an agent asks it to unlock
-the phone. That is convenient for unattended test devices, and a real risk on a personal phone:
-
-  • Whoever can use this iphone-mcp (an agent, a prompt injection on a web page it reads, anyone with the
-    remote access token) can unlock the phone and act inside every app – messages, mail, banking, photos.
-  • Your passcode is stored on this computer (in the system keychain, not in a file). Anyone who can use
-    your computer account can read it back.
-  • The passcode also protects Apple Pay, your Apple Account changes and the keychain on the iPhone.
-
-Recommended only for test or company devices without personal data. Stolen Device Protection on the iPhone
-still asks for Face ID for sensitive changes away from familiar places.
-"""
 
 
 class AutoUnlockError(Exception):
@@ -46,15 +30,12 @@ def _keyring() -> Any:
         import keyring  # type: ignore[import-not-found]
         from keyring.errors import NoKeyringError  # type: ignore[import-not-found]  # noqa: F401
     except ImportError as e:
-        raise AutoUnlockError(INSTALL_HINT) from e
+        raise AutoUnlockError(t("unlock.install_hint")) from e
     backend = keyring.get_keyring()
     name = f"{type(backend).__module__}.{type(backend).__name__}".lower()
     # Refuse stores that would keep the code in a readable file or nowhere at all.
     if "fail" in name or "plaintext" in name or "null" in name or getattr(backend, "priority", 1) <= 0:
-        raise AutoUnlockError(
-            f"No secure credential store available ({type(backend).__name__}); auto-unlock stays off. "
-            "On Linux, install and unlock a Secret Service (GNOME Keyring or KWallet)."
-        )
+        raise AutoUnlockError(t("unlock.no_store", backend=type(backend).__name__))
     return keyring
 
 
@@ -82,7 +63,7 @@ def enabled(udid: str | None) -> bool:
 def store(udid: str | None, code: str) -> None:
     code = code.strip()
     if not code or len(code) > 64 or not code.isprintable():
-        raise AutoUnlockError("That is not a valid passcode.")
+        raise AutoUnlockError(t("unlock.invalid"))
     _keyring().set_password(SERVICE, _account(udid), code)
 
 

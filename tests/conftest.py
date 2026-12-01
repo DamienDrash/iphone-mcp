@@ -44,3 +44,9 @@ def isolated_paths(monkeypatch, tmp_path) -> Path:
     for name in ENV_VARS:
         monkeypatch.delenv(name, raising=False)
     return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def english(monkeypatch):
+    """Tests check English texts, whatever the language of the machine running them."""
+    monkeypatch.setenv("IPHONE_MCP_LANG", "en")
