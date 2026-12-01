@@ -19,7 +19,8 @@ described in [architecture.md](architecture.md); reporting a vulnerability: [SEC
 5. **Nothing leaves the machine except what the agent asks for.** No telemetry. Screenshots and screen text go
    only to the MCP client that requested them.
 6. **Supply-chain integrity.** Releases are built by GitHub Actions and published with PyPI Trusted
-   Publishing; every PyPI file has a Sigstore-signed attestation (see [verifying releases](../SECURITY.md#verifying-releases)).
+   Publishing; every PyPI file has a Sigstore-signed attestation, and GitHub releases attach a signed SLSA
+   provenance and a signed CycloneDX SBOM (see [verifying releases](../SECURITY.md#verifying-releases)).
 
 ## What you cannot expect
 

@@ -19,11 +19,12 @@ and offers to help are welcome as [issues](https://github.com/DamienDrash/iphone
 - Test company sign-in (OAuth) against real Microsoft Entra ID and Okta tenants and document provider-specific
   steps.
 - Collect experience with MDM-managed iPhones and extend [enterprise.md](enterprise.md).
-- Publish a software bill of materials (SBOM) with each release.
 
 **Project health**
 
-- Reach the OpenSSF Best Practices *silver* level and keep the Scorecard checks green.
+- Reach the OpenSSF Best Practices *gold* level (*silver* reached in December 2026) – this needs a second
+  reviewer for changes and contributors from outside the maintainer's circle – and keep the Scorecard checks
+  green.
 - Keep automated test coverage at 90 % or more of statements and branches (CI enforces it; 93 % in December
   2026).
 - Grow from one to several maintainers, including people from companies that use iphone-mcp

@@ -194,6 +194,9 @@ Main risks and the controls for them:
 - **Licence:** GPL-3.0-or-later. Using iphone-mcp inside your company – including with proprietary apps,
   agents and CI – creates no obligation; obligations only start when you distribute a modified iphone-mcp.
   Details: [docs/LICENSING.md](LICENSING.md).
+- **Software bill of materials:** every GitHub release attaches a signed CycloneDX 1.6 SBOM of the runtime
+  dependencies (versions, licences, package URLs, dependency graph) for your dependency and licence scanners;
+  see [verifying releases](../SECURITY.md#verifying-releases).
 - **Support:** community support through GitHub issues, with the response times in
   [GOVERNANCE.md](../GOVERNANCE.md). Security reports: [SECURITY.md](../SECURITY.md).
 - **Becoming a maintainer:** people and companies who rely on iphone-mcp are welcome to help maintain it –

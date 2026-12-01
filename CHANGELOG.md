@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- **SBOM:** each GitHub release attaches a CycloneDX 1.6 software bill of materials of the runtime
+  dependencies (`iphone-mcp-<version>.cdx.json`), signed and bound to the wheel and sdist with a GitHub
+  attestation. CI builds it on every change (`scripts/sbom.sh`). How to verify: [SECURITY.md](SECURITY.md).
+
 ### Security
 
 - The usbmux route to WebDriverAgent (cable, and Wi-Fi sync with `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`) now goes
