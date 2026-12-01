@@ -60,7 +60,8 @@ or drive the server from any MCP client with `uv --directory /path/to/iphone-mcp
 4. Run all checks locally (see *Development setup*) and add an entry under *Unreleased* in `CHANGELOG.md`
    for anything users will notice.
 5. Open the pull request and fill in the template, including whether you tested on a real iPhone.
-   CI runs the same checks on macOS, Linux and Windows with Python 3.11–3.13.
+   CI runs the same checks on Linux and Windows with Python 3.11–3.13, and on macOS with Python 3.13
+   (all three on `main`). macOS jobs that GitHub cannot give a runner are re-run automatically.
 6. The maintainer reviews, may ask for changes, and squash-merges. Releases are cut separately.
    New source files start with the two SPDX header lines used in the existing files (CI checks this).
 
