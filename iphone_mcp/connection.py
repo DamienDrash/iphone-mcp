@@ -18,13 +18,13 @@ import json
 import os
 import shutil
 import signal
-import socket
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from . import paths
+from .forwarder import LocalForwarder
 from .wda import WDAClient, WDAConnectionError, WDAError
 
 if TYPE_CHECKING:
@@ -42,17 +42,6 @@ PLAIN_WIFI_HINT = (
     " An unencrypted Wi-Fi route to this iPhone is known but switched off; set "
     f"{PLAIN_WIFI_ENV}=1 to allow it on a network you trust."
 )
-
-
-def _free_port(preferred: int) -> int:
-    for port in (preferred, 0):
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", port))
-                return s.getsockname()[1]
-            except OSError:
-                continue
-    raise RuntimeError("No free local port")
 
 
 def url_host(ip: str) -> str:
@@ -108,6 +97,18 @@ async def usbmux_devices_all() -> list:
     return sorted(devices, key=lambda d: 0 if d.connection_type == "USB" else 1)
 
 
+async def usbmux_connect(serial: str, connection_type: str, port: int) -> Any:
+    """A connection to a TCP port on the iPhone through usbmux (cable or Wi-Fi sync)."""
+    from pymobiledevice3 import usbmux
+    from pymobiledevice3.service_connection import ServiceConnection
+
+    device = await usbmux.select_device(serial, connection_type=connection_type)
+    if device is None:
+        raise ConnectionError(f"iPhone {serial} is not connected over {connection_type}")
+    sock = await device.connect(port)
+    return await ServiceConnection.from_socket(sock, mux_device=device)
+
+
 class Connection:
     """Holds exactly one live connection to WebDriverAgent."""
 
@@ -119,8 +120,7 @@ class Connection:
         self.manual_url = os.environ.get("IPHONE_MCP_WDA_URL")
         self.client: WDAClient | None = None
         self.transport: str = "-"
-        self._forwarder: Any = None  # pymobiledevice3 UsbmuxTcpForwarder
-        self._forward_task: asyncio.Task | None = None
+        self._forwarder: LocalForwarder | None = None  # usbmux route, see forwarder.py
         self._lock = asyncio.Lock()
         self._proc: subprocess.Popen | None = None
         self.owner = "server"  # who starts WebDriverAgent: "server" (stopped with the last server) or "cli"
@@ -148,27 +148,19 @@ class Connection:
         return [d for d in devices if d.serial == self.udid] if self.udid else devices
 
     async def _start_forward(self, serial: str, connection_type: str) -> int:
-        from pymobiledevice3.tcp_forwarder import UsbmuxTcpForwarder
-
+        """Forward a random local port to WebDriverAgent over usbmux; only requests addressed to it pass."""
         await self._stop_forward()
-        port = _free_port(0)  # a random local port: WebDriverAgent has no authentication
-        ready = asyncio.Event()
-        self._forwarder = UsbmuxTcpForwarder(
-            serial, WDA_PORT, port, listening_event=ready, usbmux_connection_type=connection_type
-        )
-        self._forward_task = asyncio.create_task(self._forwarder.start())
-        await asyncio.wait_for(ready.wait(), 5)
-        return port
+
+        async def connect() -> Any:
+            return await usbmux_connect(serial, connection_type, WDA_PORT)
+
+        self._forwarder = LocalForwarder(connect)
+        return await self._forwarder.start()
 
     async def _stop_forward(self) -> None:
-        if self._forwarder is not None:
-            try:
-                self._forwarder.stop()
-            except Exception:
-                pass
-        if self._forward_task is not None:
-            self._forward_task.cancel()
-        self._forwarder = self._forward_task = None
+        forwarder, self._forwarder = self._forwarder, None
+        if forwarder is not None:
+            await forwarder.stop()
 
     async def _try(self, url: str, transport: str) -> WDAClient | None:
         client = WDAClient(url, timeout=30)

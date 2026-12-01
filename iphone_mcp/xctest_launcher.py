@@ -8,8 +8,8 @@ How it works:
    Older iOS: plain lockdown over usbmux.
 2. Make sure the Developer Disk Image is mounted.
 3. Start the installed WebDriverAgent runner through Apple's XCUITest service.
-4. Expose WebDriverAgent's port 8100 on 127.0.0.1 through a small local TCP forwarder,
-   because the userspace tunnel is not reachable by normal OS sockets.
+4. Expose WebDriverAgent's port 8100 on 127.0.0.1 through a local forward (forwarder.py) that only
+   serves requests addressed to itself, because the userspace tunnel is not reachable by normal OS sockets.
 """
 
 from __future__ import annotations
@@ -17,17 +17,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-import socket
 from typing import Any
+
+from .forwarder import LocalForwarder
 
 log = logging.getLogger(__name__)
 WDA_PORT = 8100
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 class XCTestLauncher:
@@ -40,7 +35,7 @@ class XCTestLauncher:
         self.transport = "-"
         self._tunnel: Any = None
         self._runner: asyncio.Task | None = None
-        self._server: asyncio.base_events.Server | None = None
+        self._forwarder: LocalForwarder | None = None
 
     # ---------- tunnel ----------
     async def _open_provider(self) -> Any:
@@ -93,65 +88,6 @@ class XCTestLauncher:
             )
         return (wda or runners)[0]
 
-    # ---------- forwarder ----------
-    async def _pipe_local_to_remote(self, reader: asyncio.StreamReader, remote: Any) -> None:
-        while data := await reader.read(65536):
-            await remote.sendall(data)
-
-    async def _pipe_remote_to_local(self, remote: Any, writer: asyncio.StreamWriter) -> None:
-        while data := await remote.recv_any(65536):
-            writer.write(data)
-            await writer.drain()
-
-    @staticmethod
-    async def _local_request_head(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> bytes | None:
-        """The first request's header block, if its Host is this forwarder itself.
-
-        WebDriverAgent has no authentication. A web page could reach this local port through DNS rebinding;
-        its requests carry the page's host name, so anything not addressed to 127.0.0.1/localhost is refused.
-        """
-        port = writer.get_extra_info("sockname")[1]
-        try:
-            head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
-        except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, TimeoutError, ConnectionError):
-            return None
-        hosts = [
-            line.split(b":", 1)[1].strip().lower()
-            for line in head.split(b"\r\n")[1:]
-            if line.lower().startswith(b"host:")
-        ]
-        allowed = {f"{h}:{port}".encode() for h in ("127.0.0.1", "localhost", "[::1]")}
-        return head if len(hosts) == 1 and hosts[0] in allowed else None
-
-    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        head = await self._local_request_head(reader, writer)
-        if head is None:
-            with contextlib.suppress(Exception):
-                writer.write(b"HTTP/1.1 421 Misdirected Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                await writer.drain()
-                writer.close()
-            return
-        try:
-            remote = await self.provider.create_service_connection(WDA_PORT)
-        except Exception as e:  # noqa: BLE001
-            log.debug("cannot reach WDA port: %r", e)
-            writer.close()
-            return
-        await remote.sendall(head)
-        tasks = [
-            asyncio.create_task(self._pipe_local_to_remote(reader, remote)),
-            asyncio.create_task(self._pipe_remote_to_local(remote, writer)),
-        ]
-        try:
-            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        finally:
-            for t in tasks:
-                t.cancel()
-            with contextlib.suppress(Exception):
-                await remote.close()
-            with contextlib.suppress(Exception):
-                writer.close()
-
     # ---------- public ----------
     async def start(self) -> str:
         """Start the runner and the local forwarder; returns the local WebDriverAgent URL."""
@@ -163,8 +99,8 @@ class XCTestLauncher:
             self.runner_bundle_id = await self.find_runner()
         cfg = await TestConfig.create_for(self.provider, runner_bundle_id=self.runner_bundle_id)
         self._runner = asyncio.create_task(XCUITestService(self.provider).run(cfg), name="wda-runner")
-        port = _free_port()
-        self._server = await asyncio.start_server(self._handle, "127.0.0.1", port)
+        self._forwarder = LocalForwarder(self._connect_wda)
+        port = await self._forwarder.start()
         self.url = f"http://127.0.0.1:{port}"
         return self.url
 
@@ -180,9 +116,12 @@ class XCTestLauncher:
     def running(self) -> bool:
         return self._runner is not None and not self._runner.done()
 
+    async def _connect_wda(self) -> Any:
+        return await self.provider.create_service_connection(WDA_PORT)
+
     async def stop(self) -> None:
-        if self._server is not None:
-            self._server.close()
+        if self._forwarder is not None:
+            await self._forwarder.stop()
         if self._runner is not None:
             self._runner.cancel()
             with contextlib.suppress(BaseException):
@@ -190,5 +129,5 @@ class XCTestLauncher:
         if self._tunnel is not None:
             with contextlib.suppress(Exception):
                 await self._tunnel.aclose()
-        self._server = self._runner = self._tunnel = None
+        self._forwarder = self._runner = self._tunnel = None
         self.url = None

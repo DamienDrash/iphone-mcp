@@ -137,6 +137,5 @@ All inputs from outside are checked against what is allowed and rejected otherwi
   Entra ID or Okta tenant or a real MDM; the token checks are covered by automated tests.
 - The [security review of December 2026](security-review-2026-12.md) was done by the maintainer with an AI
   assistant, not by an independent party. No independent security review has been done yet.
-- The usbmux port forward (pymobiledevice3) cannot check the `Host` header, so a web page in a local browser
-  could in principle reach WebDriverAgent through it by DNS rebinding while it runs; the random port makes
-  this hard. Details in the review.
+- Another user account on the same Mac can reach WebDriverAgent through the local port forward while it runs
+  (web pages cannot: the forward checks the `Host` header). Use a Mac only you use.
