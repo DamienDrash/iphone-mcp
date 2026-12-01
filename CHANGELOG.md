@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Security
+
+- The usbmux route to WebDriverAgent (cable, and Wi-Fi sync with `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`) now goes
+  through iphone-mcp's own local forward, which only answers requests addressed to `127.0.0.1:<port>`. Until
+  now it used pymobiledevice3's forwarder, which passed on any request, so a web page could in principle reach
+  WebDriverAgent through DNS rebinding while it ran. The launcher already had this check; both now share
+  `iphone_mcp/forwarder.py`.
+
 ### Fixed
 
 - The 1.2.0 source distribution contained the test suite's `.hypothesis/` example database (test inputs

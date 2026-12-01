@@ -5,7 +5,6 @@
 import asyncio
 import contextlib
 import json
-import socket
 import subprocess
 from types import SimpleNamespace
 
@@ -80,34 +79,6 @@ def no_coredevice(monkeypatch, devices=None, usbmux=None):
 
 
 # ---------------------------------------------------------------- helpers
-def test_free_port_prefers_the_given_port_and_falls_back():
-    with socket.socket() as busy:
-        busy.bind(("127.0.0.1", 0))
-        taken = busy.getsockname()[1]
-        other = connection._free_port(taken)
-        assert other != taken and other > 0
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        free = probe.getsockname()[1]
-    assert connection._free_port(free) == free
-
-
-def test_free_port_raises_when_nothing_binds(monkeypatch):
-    class NoBind:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-        def bind(self, addr):
-            raise OSError("in use")
-
-    monkeypatch.setattr(connection.socket, "socket", NoBind)
-    with pytest.raises(RuntimeError, match="No free local port"):
-        connection._free_port(8100)
-
-
 def test_coredevice_devices_empty_off_macos(monkeypatch):
     monkeypatch.setattr(paths, "IS_MAC", False)
     assert asyncio.run(connection.coredevice_devices()) == []
@@ -220,40 +191,53 @@ def test_discovery_filters_by_udid(isolated_paths, monkeypatch):
 
 
 # ---------------------------------------------------------------- usbmux forwarding
-class FakeForwarder:
-    created: list = []
+def test_start_forward_connects_through_usbmux_and_stop_cleans_up(isolated_paths, monkeypatch):
+    reached = []
 
-    def __init__(self, serial, dst_port, src_port, listening_event, usbmux_connection_type):
-        self.args = (serial, dst_port, src_port, usbmux_connection_type)
-        self.event = listening_event
-        self.stopped = False
-        FakeForwarder.created.append(self)
+    async def fake_connect(serial, connection_type, port):
+        reached.append((serial, connection_type, port))
+        raise ConnectionRefusedError("WDA not up")
 
-    async def start(self):
-        self.event.set()
-        await _real_sleep(3600)
-
-    def stop(self):
-        self.stopped = True
-        raise RuntimeError("already stopped")  # must be swallowed
-
-
-def test_start_forward_listens_on_a_local_port_and_stop_cleans_up(isolated_paths, monkeypatch):
-    FakeForwarder.created = []
-    monkeypatch.setattr("pymobiledevice3.tcp_forwarder.UsbmuxTcpForwarder", FakeForwarder)
+    monkeypatch.setattr(connection, "usbmux_connect", fake_connect)
     c = new_conn(monkeypatch)
 
     async def go():
         port = await c._start_forward(UDID, "Network")
-        fw, task = c._forwarder, c._forward_task
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writer.write(f"GET /status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n".encode())
+        await writer.drain()
+        await asyncio.wait_for(reader.read(100), 5)  # closed: WDA not reachable
+        writer.close()
+        forwarder = c._forwarder
         await c._stop_forward()
-        await _real_sleep(0)
-        return port, fw, task
+        return port, forwarder
 
-    port, fw, task = asyncio.run(go())
-    assert fw.args == (UDID, connection.WDA_PORT, port, "Network")
-    assert fw.stopped and task.cancelled()
-    assert c._forwarder is None and c._forward_task is None
+    port, forwarder = asyncio.run(go())
+    assert reached == [(UDID, "Network", connection.WDA_PORT)]
+    assert forwarder is not None and forwarder._server is None and c._forwarder is None
+
+
+def test_usbmux_connect_opens_a_service_connection(monkeypatch):
+    seen = {}
+
+    class Device:
+        async def connect(self, port):
+            seen["port"] = port
+            return "sock"
+
+    async def select_device(serial, connection_type):
+        seen["select"] = (serial, connection_type)
+        return Device() if serial == UDID else None
+
+    async def from_socket(sock, mux_device):
+        return ("conn", sock)
+
+    monkeypatch.setattr("pymobiledevice3.usbmux.select_device", select_device)
+    monkeypatch.setattr("pymobiledevice3.service_connection.ServiceConnection.from_socket", from_socket)
+    assert asyncio.run(connection.usbmux_connect(UDID, "USB", 8100)) == ("conn", "sock")
+    assert seen == {"select": (UDID, "USB"), "port": 8100}
+    with pytest.raises(ConnectionError, match="not connected"):
+        asyncio.run(connection.usbmux_connect("other", "USB", 8100))
 
 
 # ---------------------------------------------------------------- _try / keep-awake

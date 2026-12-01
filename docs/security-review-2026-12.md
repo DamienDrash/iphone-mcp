@@ -24,7 +24,7 @@ were in rate limiting and the audit log of remote mode, and in what other progra
 |---|---|---|---|
 | 1 | Medium | **Remote mode: the failed sign-in block could be bypassed.** The rate-limit key included the Tailscale and Cloudflare client headers even when no tunnel set them. Changing them on every request gave a fresh key each time, and the key store could grow without limit. | Tunnel headers count only if the admin names the tunnel (`IPHONE_MCP_TRUSTED_PROXY=tailscale\|cloudflare`), only that one header, and only for requests from this computer. A check no longer creates entries. The key count is capped; above the cap, new clients share one bucket. |
 | 2 | Medium | **Remote mode: an authenticated user could avoid or flood the audit log.** (a) Bodies over 4 MB were passed on without a log entry. (b) Arbitrary tool names and large batches could force the log through all its backups. (c) Spoofable headers came first in the `client` field. (d) Write errors were ignored. | (a) Too-large bodies are answered with 413 and logged as rejected. (b) Unknown tool names are logged as `?`, and more than 20 calls in one batch become a single line with a count. (c) As in #1. (d) If the log cannot be written, the call is refused with 503 (fail closed). |
-| 3 | Medium | **The local WebDriverAgent port forward could be reached by other local users and, through DNS rebinding, by web pages.** WebDriverAgent has no authentication, port 8100 was predictable, and nothing checked the `Host` header. | The forwarder iphone-mcp runs itself only answers requests whose `Host` is `127.0.0.1`, `localhost` or `[::1]` with its port; anything else gets 421. The port is random. Residual risk below. |
+| 3 | Medium | **The local WebDriverAgent port forward could be reached by other local users and, through DNS rebinding, by web pages.** WebDriverAgent has no authentication, port 8100 was predictable, and nothing checked the `Host` header. | The local forward only answers requests whose `Host` is `127.0.0.1`, `localhost` or `[::1]` with its port; anything else gets 421. The port is random. In 1.2.0 this covered the launcher; after 1.2.0 the usbmux route uses the same forward. Residual risk below. |
 | 4 | Low | **A stale or reused process ID could be stopped.** The saved WebDriverAgent PID was trusted whenever some process had that number. | The PID is only signalled if it is still `xcodebuild`. No plain `kill` fallback after a failed process-group kill. |
 | 5 | Low | **Admin policy gaps.** `allowed_urls` without a path (`https://staging.example.com`) also matched look-alike hosts. With `allowed_apps`, the agent could open Control Center or notifications from an allowed app. Read tools are not limited by `allowed_apps`. | URLs without a path end at the host. System-panel swipes are refused with `allowed_apps`. The documentation now says that looking is not limited and that `deny_tools` is the way to limit it. |
 | 6 | Low | **OAuth URL checks were string prefixes.** `http://localhost.attacker.tld` passed as "this computer". The PyJWT floor allowed versions that were not checked. | The issuer, public URL and key-set URL are parsed: HTTPS with a host, or HTTP only to `localhost`, `127.0.0.1` or `::1`. PyJWT ≥ 2.15. |
@@ -58,10 +58,11 @@ Found earlier in the same work and fixed before the review:
 
 ## Residual risks (accepted, documented)
 
-- **usbmux port forward:** when WebDriverAgent is reached through pymobiledevice3's usbmux forwarder (not the
-  launcher's own forwarder), iphone-mcp cannot check the `Host` header. The port is random, which makes DNS
-  rebinding hard but not impossible. Another user account on the same Mac can still reach it while it runs.
+- **Other users on the same Mac:** the local port forward to WebDriverAgent checks the `Host` header, which
+  stops web pages, but another user account on the same Mac can still connect to it while it runs.
   Mitigation: use a Mac only you use, and stop WebDriverAgent when you are done (`iphone_stop_agent`).
+  *Update after 1.2.0:* until then, the usbmux route used pymobiledevice3's forwarder, which could not check
+  `Host`; it now uses the same checked forward as the launcher ([forwarder.py](../iphone_mcp/forwarder.py)).
 - **Foreground check and gesture** are two separate requests to WebDriverAgent, so the app in front can change
   in between (a small race). With `allowed_apps`, `iphone_press_button("home")` is allowed; the next gesture
   is refused because the home screen is not an allowed app.

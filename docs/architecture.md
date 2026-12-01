@@ -32,6 +32,7 @@ flowchart LR
 | `wda.py` | Small async HTTP client for the WebDriverAgent REST API (sessions, gestures, screenshots, UI tree, apps). |
 | `connection.py` | Finds the iPhone and a working address for WebDriverAgent, in this order: `IPHONE_MCP_WDA_URL`, Xcode's CoreDevice tunnel (encrypted), usbmux port forwarding over USB; only with `IPHONE_MCP_ALLOW_PLAIN_WIFI=1` also usbmux over Wi-Fi sync and the last known Wi-Fi address, which use unencrypted HTTP. Starts WebDriverAgent when needed, restarts it after a crash, keeps the screen awake, and stops WebDriverAgent when the last server exits. |
 | `setup_wda.py` | `iphone-mcp setup`: downloads WebDriverAgent, signs it with the user's Apple developer team and builds it with Xcode, or installs a prebuilt/signed `.ipa`. |
+| `forwarder.py` | Local port forward to WebDriverAgent (usbmux route and launcher): 127.0.0.1 at a random port, and only requests whose `Host` is that address pass (against DNS rebinding from web pages). |
 | `xctest_launcher.py` | Starts WebDriverAgent without Xcode through pymobiledevice3's XCUITest service (Linux, Windows, or macOS without Xcode). |
 | `remote.py` | Remote mode: serves the MCP server over Streamable HTTP behind a gate that checks the shared token or OAuth access tokens, limits rates, blocks repeated failed sign-ins and writes the JSON audit log. |
 | `oauth.py` | Optional company sign-in: checks JWT access tokens against the identity provider's published keys (OAuth 2.1 resource server). |

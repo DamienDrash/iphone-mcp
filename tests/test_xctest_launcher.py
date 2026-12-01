@@ -8,7 +8,6 @@ from types import SimpleNamespace
 import pytest
 from pymobiledevice3.exceptions import AlreadyMountedError
 
-from iphone_mcp import xctest_launcher
 from iphone_mcp.xctest_launcher import XCTestLauncher
 
 UDID = "00008130-000A0A0A0A0A0A0A"
@@ -55,11 +54,6 @@ def tunnel(monkeypatch):
     FakeTunnel.instances = []
     monkeypatch.setattr("pymobiledevice3.remote.userspace_tunnel.UserspaceRsdTunnel", FakeTunnel)
     return FakeTunnel
-
-
-def test_free_port_is_bindable():
-    port = xctest_launcher._free_port()
-    assert 0 < port < 65536
 
 
 def test_old_ios_uses_lockdown_over_usb(monkeypatch, tunnel):
@@ -157,110 +151,6 @@ def test_find_runner_without_runner_explains_setup(monkeypatch):
     installed(monkeypatch, ["com.example.app"])
     with pytest.raises(RuntimeError, match="iphone-mcp setup"):
         asyncio.run(XCTestLauncher(UDID, None).find_runner())
-
-
-# ---------------------------------------------------------------- local forwarder
-class EchoService:
-    """Device-side WebDriverAgent port: answers every chunk upper-cased."""
-
-    def __init__(self):
-        self.queue: asyncio.Queue = asyncio.Queue()
-        self.closed = False
-
-    async def sendall(self, data):
-        await self.queue.put(data.upper())
-
-    async def recv_any(self, size):
-        return await self.queue.get()
-
-    async def close(self):
-        self.closed = True
-
-
-def test_forwarder_pipes_both_directions():
-    async def go():
-        service = EchoService()
-
-        async def connect(port):
-            assert port == xctest_launcher.WDA_PORT
-            return service
-
-        x = XCTestLauncher(UDID, None)
-        x.provider = SimpleNamespace(create_service_connection=connect)
-        server = await asyncio.start_server(x._handle, "127.0.0.1", 0)
-        port = server.sockets[0].getsockname()[1]
-        reader, writer = await asyncio.open_connection("127.0.0.1", port)
-        writer.write(f"get /status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\nbody".encode())
-        await writer.drain()
-        answer = b""
-        while not answer.endswith(b"BODY"):  # header block first, then the rest is piped
-            answer += await asyncio.wait_for(reader.read(100), 5)
-        writer.close()
-        for _ in range(100):  # the handler notices the closed connection and closes the device side
-            if service.closed:
-                break
-            await asyncio.sleep(0.01)
-        server.close()
-        await server.wait_closed()
-        return answer, service.closed
-
-    answer, closed = asyncio.run(go())
-    assert answer.startswith(b"GET /STATUS HTTP/1.1\r\nHOST: 127.0.0.1:") and answer.endswith(b"BODY")
-    assert closed
-
-
-def test_forwarder_closes_client_when_device_port_is_unreachable():
-    async def go():
-        async def connect(port):
-            raise ConnectionRefusedError("WDA not up")
-
-        x = XCTestLauncher(UDID, None)
-        x.provider = SimpleNamespace(create_service_connection=connect)
-        server = await asyncio.start_server(x._handle, "127.0.0.1", 0)
-        port = server.sockets[0].getsockname()[1]
-        reader, writer = await asyncio.open_connection("127.0.0.1", port)
-        writer.write(f"GET /status HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n".encode())
-        data = await asyncio.wait_for(reader.read(100), 5)
-        writer.close()
-        server.close()
-        await server.wait_closed()
-        return data
-
-    assert asyncio.run(go()) == b""
-
-
-@pytest.mark.parametrize(
-    "request_head",
-    [
-        b"GET /status HTTP/1.1\r\nHost: attacker.example:{port}\r\n\r\n",  # DNS rebinding
-        b"GET /status HTTP/1.1\r\nHost: 127.0.0.1:1\r\n\r\n",  # another port
-        b"GET /status HTTP/1.1\r\n\r\n",  # no Host at all
-        b"GET /status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nHost: evil\r\n\r\n",  # two Hosts
-    ],
-)
-def test_forwarder_refuses_requests_not_addressed_to_itself(request_head):
-    async def go():
-        reached = []
-
-        async def connect(port):
-            reached.append(port)
-            return EchoService()
-
-        x = XCTestLauncher(UDID, None)
-        x.provider = SimpleNamespace(create_service_connection=connect)
-        server = await asyncio.start_server(x._handle, "127.0.0.1", 0)
-        port = server.sockets[0].getsockname()[1]
-        reader, writer = await asyncio.open_connection("127.0.0.1", port)
-        writer.write(request_head.replace(b"{port}", str(port).encode()))
-        await writer.drain()
-        data = await asyncio.wait_for(reader.read(200), 5)
-        writer.close()
-        server.close()
-        await server.wait_closed()
-        return data, reached
-
-    data, reached = asyncio.run(go())
-    assert data.startswith(b"HTTP/1.1 421") and reached == []
 
 
 # ---------------------------------------------------------------- start / stop
