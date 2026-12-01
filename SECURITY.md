@@ -76,7 +76,7 @@ with the [GitHub CLI](https://cli.github.com):
 gh attestation verify iphone_mcp-<version>-py3-none-any.whl --repo DamienDrash/iphone-mcp
 ```
 
-From the release after 1.2.0 on, each GitHub release also attaches a **software bill of materials**
+From 1.3.0 on, each GitHub release also attaches a **software bill of materials**
 (`iphone-mcp-<version>.cdx.json`, CycloneDX 1.6): every runtime dependency installed from the lock file, with
 version, licence, package URL and dependency graph – no development or test tools. It is signed and bound to
 the wheel and sdist; check that the SBOM belongs to the file you downloaded with:

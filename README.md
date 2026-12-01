@@ -47,7 +47,7 @@ Screenshots come **scaled to iOS points**, so every pixel the model sees is a co
 <td width="50%" valign="top">
 
 ### 👆 Acts like a person
-Tap, double-tap, long-press, **tap by text**, swipe, scroll, **pinch-zoom**, type, press Home and the volume buttons, and **wait for text** to appear instead of guessing delays. It can also launch apps by name (`"Settings"`, `"Einstellungen"`) and open URLs and deep links.
+Tap, double-tap, long-press, **tap by text**, swipe, scroll, **drag and drop**, **pinch-zoom**, type, paste, press Home and the volume buttons, answer **alerts and permission dialogs**, and **wait for text** to appear instead of guessing delays. It launches apps by name (`"Settings"`, `"Einstellungen"`), opens URLs and deep links, and runs **up to 50 steps in one call** with `iphone_batch`.
 
 </td>
 </tr>
@@ -75,7 +75,7 @@ No jailbreak, no third-party cloud. WebDriverAgent is built and signed with **yo
 <td valign="top">
 
 ### 🐧 Not only macOS
-On Linux and Windows, WebDriverAgent starts **without Xcode** through pymobiledevice3's **root-free** tunnel. `iphone-mcp doctor` checks the whole chain.
+On Linux and Windows, WebDriverAgent starts **without Xcode** through pymobiledevice3's **root-free** tunnel. `iphone-mcp doctor` checks the whole chain – in [12 languages](#-command-line), from English and 中文 to हिन्दी and Български.
 
 </td>
 </tr>
@@ -211,7 +211,7 @@ Two older routes talk to WebDriverAgent **unencrypted** across the network – u
 | Situation | What happens |
 |---|---|
 | Agent connected | **Keep-awake** stops the screen from auto-locking. Turn it off with `iphone_keep_awake(false)` or `IPHONE_MCP_KEEP_AWAKE=0`. |
-| Phone already locked | The tools say so. The agent can wake the screen; **you** enter the passcode or use Face ID – the agent can't, by design. |
+| Phone already locked | The tools say so. The agent can wake the screen; **you** enter the passcode or use Face ID. Only if you turn on [auto-unlock](#auto-unlock-optional-off-by-default) for a test device does iphone-mcp enter the passcode itself. |
 | Starting the agent | Needs an unlocked iPhone (Xcode's rule). The agent is told to ask you, and the start continues by itself once you unlock. |
 
 ## 🌍 Remote access (support)
