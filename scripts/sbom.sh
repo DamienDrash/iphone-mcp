@@ -20,7 +20,12 @@ uv pip install -q --python "$work/runtime" --require-hashes -r "$work/requiremen
 uv pip install -q --python "$work/runtime" --no-deps "$wheel"
 uvx -q --from cyclonedx-bom==9.0.1 cyclonedx-py environment "$work/runtime" --pyproject pyproject.toml \
   --mc-type application --spec-version 1.6 --output-reproducible -o "$work/sbom.json"
-jq --arg v "$version" '.metadata.component.version = $v' "$work/sbom.json" > "$out"
-jq -e --arg v "$version" '.bomFormat == "CycloneDX" and .metadata.component.name == "iphone-mcp"
-  and .metadata.component.version == $v and (.components | length) > 0' "$out" > /dev/null
+# --output-reproducible leaves out the serial number, but SBOM attestations (actions/attest) require one. A UUID
+# derived from name and version keeps the file reproducible: the same release always gets the same number.
+serial="urn:uuid:$(python3 -c 'import sys, uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, "pkg:pypi/iphone-mcp@" + sys.argv[1]))' "$version")"
+jq --arg v "$version" --arg s "$serial" '.serialNumber = $s | .metadata.component.version = $v' "$work/sbom.json" > "$out"
+jq -e --arg v "$version" '.bomFormat == "CycloneDX" and (.specVersion | length) > 0
+  and (.serialNumber | test("^urn:uuid:[0-9a-f-]{36}$"))
+  and .metadata.component.name == "iphone-mcp" and .metadata.component.version == $v
+  and (.components | length) > 0' "$out" > /dev/null
 echo "SBOM: $out ($(jq '.components | length' "$out") components)"
