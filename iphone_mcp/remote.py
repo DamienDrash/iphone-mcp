@@ -460,7 +460,7 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
     if summary:
         print(summary)
     if trusted:
-        print(f"Behind a tunnel: the client address comes from the tunnel's header ({TRUSTED_PROXY_ENV}).")
+        print("Behind a tunnel: the client address comes from the tunnel's header (IPHONE_MCP_TRUSTED_PROXY).")
     if not is_loopback(host):
         print(f"! Listening on {host}: reachable from every network this computer is in. Prefer the default")
         print("  127.0.0.1 behind Tailscale Serve or Cloudflare Tunnel. Never expose port 8100 (WebDriverAgent).")
