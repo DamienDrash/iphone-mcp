@@ -10,6 +10,7 @@ pin the agent to their own apps, switch off tools or allow only looking:
     allowed_apps = ["com.example.myapp", "com.apple.TestFlight"]
     deny_tools = ["iphone_type"]
     allowed_urls = ["https://staging.example.com/", "myapp://"]
+    auto_unlock = false   # never enter a stored passcode (see autounlock.py)
 
 The policy is checked by the server itself, so the agent cannot switch it off. It is a guard rail for agents,
 not a sandbox: for hard isolation use the iPhone's own controls (Single App Mode, MDM restrictions).
@@ -38,6 +39,7 @@ READ_TOOLS = frozenset(
         "iphone_ui_tree",
         "iphone_wait_for",
         "iphone_list_apps",
+        "iphone_list_devices",
         "iphone_start_agent",  # needed to look at all; changes nothing on the screen
         "iphone_stop_agent",
         "iphone_keep_awake",
@@ -45,9 +47,9 @@ READ_TOOLS = frozenset(
 )
 # Tools that act inside the foreground app; with allowed_apps they only work while an allowed app is in front.
 IN_APP_TOOLS = frozenset(
-    {"iphone_tap", "iphone_tap_text", "iphone_swipe", "iphone_scroll", "iphone_pinch", "iphone_type"}
+    {"iphone_tap", "iphone_tap_text", "iphone_swipe", "iphone_scroll", "iphone_pinch", "iphone_drag", "iphone_type"}
 )
-KNOWN_KEYS = {"read_only", "allowed_apps", "deny_tools", "allowed_urls"}
+KNOWN_KEYS = {"read_only", "allowed_apps", "deny_tools", "allowed_urls", "auto_unlock"}
 
 
 class PolicyError(Exception):
@@ -65,6 +67,7 @@ class Policy:
     allowed_apps: frozenset[str] = field(default_factory=frozenset)
     deny_tools: frozenset[str] = field(default_factory=frozenset)
     allowed_urls: tuple[str, ...] = ()
+    auto_unlock: bool = True  # false: never enter a stored passcode, even if the owner turned it on
 
     def hidden_tools(self, all_tools: set[str]) -> set[str]:
         """Tools to remove from the server entirely, so the agent never sees them."""
@@ -113,6 +116,8 @@ class Policy:
             parts.append(f"tools off: {', '.join(sorted(self.deny_tools))}")
         if self.allowed_urls:
             parts.append(f"URLs: {', '.join(self.allowed_urls)}")
+        if not self.auto_unlock:
+            parts.append("auto-unlock off")
         return f"Admin policy {self.source}: " + ("; ".join(parts) or "no restrictions")
 
 
@@ -142,6 +147,9 @@ def parse(data: object, source: Path, known_tools: set[str] | None = None) -> Po
     read_only = data.get("read_only", False)
     if not isinstance(read_only, bool):
         raise PolicyError(f"{source}: 'read_only' must be true or false")
+    auto_unlock = data.get("auto_unlock", True)
+    if not isinstance(auto_unlock, bool):
+        raise PolicyError(f"{source}: 'auto_unlock' must be true or false")
     deny = _strings(data, "deny_tools", source)
     if known_tools is not None and (bad := set(deny) - known_tools):
         raise PolicyError(f"{source}: unknown tools in 'deny_tools': {sorted(bad)}")
@@ -151,6 +159,7 @@ def parse(data: object, source: Path, known_tools: set[str] | None = None) -> Po
         allowed_apps=frozenset(_strings(data, "allowed_apps", source)),
         deny_tools=frozenset(deny),
         allowed_urls=tuple(_with_root_path(u) for u in _strings(data, "allowed_urls", source)),
+        auto_unlock=auto_unlock,
     )
 
 

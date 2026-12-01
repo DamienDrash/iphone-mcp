@@ -29,6 +29,7 @@ from mcp.server.auth.routes import build_resource_metadata_url
 from pydantic import AnyHttpUrl
 
 from . import paths
+from .i18n import t
 from .oauth import OAuthConfig
 
 TOKEN_ENV = "IPHONE_MCP_TOKEN"
@@ -42,6 +43,7 @@ HEALTH_PATH = "/healthz"
 TRUSTED_PROXY_ENV = "IPHONE_MCP_TRUSTED_PROXY"
 PROXY_HEADERS = {"tailscale": b"tailscale-user-login", "cloudflare": b"cf-connecting-ip"}
 MAX_TOOL_NAME = 64  # longer names are cut in the audit log
+MAX_LOGGED_STEPS = 50  # tools listed per iphone_batch call
 MAX_LOGGED_CALLS = 20  # per request; a bigger JSON-RPC batch is logged as one summary line
 MAX_KEYS = 10_000  # rate-limit keys kept in memory; beyond that new keys share one bucket
 RATE_LIMIT_ENV = "IPHONE_MCP_RATE_LIMIT"  # requests per minute and person (OAuth) or client address
@@ -113,20 +115,36 @@ def client_address(scope: Scope, trusted: bytes | None = None) -> str:
     return peer
 
 
-def tool_calls(body: bytes) -> list[str]:
-    """Names of the tools called in a JSON-RPC request body (single message or batch). Arguments are ignored."""
+def call_details(body: bytes) -> list[tuple[str, list[str]]]:
+    """Tools called in a JSON-RPC request body (single message or batch), each with the tools of its steps
+    when it is iphone_batch. Other arguments are ignored."""
     try:
         data = json.loads(body)
     except (ValueError, RecursionError):  # not JSON, or nested too deeply (found by fuzzing)
         return []
     messages = data if isinstance(data, list) else [data]
-    names = []
+    calls = []
     for m in messages:
         if isinstance(m, dict) and m.get("method") == "tools/call":
             params = m.get("params")
             name = params.get("name") if isinstance(params, dict) else None
-            names.append(str(name) if name else "?")
-    return names
+            steps: list[str] = []
+            if name == "iphone_batch" and isinstance(params, dict):
+                args = params.get("arguments")
+                raw = args.get("steps") if isinstance(args, dict) else None
+                if isinstance(raw, list):
+                    steps = [
+                        str(st.get("tool") or "?") if isinstance(st, dict) else "?" for st in raw[:MAX_LOGGED_STEPS]
+                    ]
+                    if len(raw) > MAX_LOGGED_STEPS:  # the server refuses more than 50 steps anyway
+                        steps.append(f"(+{len(raw) - MAX_LOGGED_STEPS} more)")
+            calls.append((str(name) if name else "?", steps))
+    return calls
+
+
+def tool_calls(body: bytes) -> list[str]:
+    """Names of the tools called in a JSON-RPC request body (single message or batch). Arguments are ignored."""
+    return [name for name, _ in call_details(body)]
 
 
 class AuditLog:
@@ -366,10 +384,14 @@ class Gate:
 
     def log_tool_calls(self, scope: Scope, body: bytes, user: str | None) -> bool:
         """Audit the tool calls in a request (fail closed: False if the log cannot be written)."""
-        names = [self._tool_name(n) for n in tool_calls(body)]
-        if len(names) > MAX_LOGGED_CALLS:
-            return self.audit("tool_call", scope, tool="(batch)", count=len(names), user=user)
-        return all(self.audit("tool_call", scope, tool=name, user=user) for name in names)
+        calls = [(self._tool_name(n), [self._tool_name(t) for t in steps]) for n, steps in call_details(body)]
+        if len(calls) > MAX_LOGGED_CALLS:
+            return self.audit("tool_call", scope, tool="(batch)", count=len(calls), user=user)
+        # iphone_batch is logged with the tool of every step, so the log shows what it did.
+        return all(
+            self.audit("tool_call", scope, tool=name, user=user, **({"steps": steps} if steps else {}))
+            for name, steps in calls
+        )
 
 
 def build_app(
@@ -443,36 +465,39 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
 
     shown = f"[{host}]" if ":" in host else host
     url = f"http://{shown}:{port}/mcp"
-    print(f"iphone-mcp remote mode: {url} (Streamable HTTP)")
+    print(t("remote.mode", url=url))
     if oauth_config:
-        print(f"Sign-in: company accounts from {oauth_config.issuer} (audience {oauth_config.audience})")
-        print(f"Public address: {oauth_config.public_url}")
+        print(t("remote.oauth_signin", issuer=oauth_config.issuer, audience=oauth_config.audience))
+        print(t("remote.public_url", url=oauth_config.public_url))
         if oauth_config.scopes:
-            print(f"Required scopes: {' '.join(oauth_config.scopes)}")
+            print(t("remote.scopes", scopes=" ".join(oauth_config.scopes)))
     elif created:
-        print(f"New access token (stored in {TOKEN_FILE}, shown only now):\n\n    {token}\n")
-        print("Connect from another machine, e.g. through Tailscale (see README 'Remote access'):")
+        print(t("remote.new_token", file=TOKEN_FILE, token=token))
+        print(t("remote.connect_hint"))
         print(f'    claude mcp add --transport http iphone https://<host>/mcp --header "Authorization: Bearer {token}"')
     elif os.environ.get(TOKEN_ENV):
-        print(f"Access token: from {TOKEN_ENV}")
+        print(t("remote.token_env", env=TOKEN_ENV))
     else:
-        print(f"Access token: stored in {TOKEN_FILE} (new one: --new-token)")
+        print(t("remote.token_file", file=TOKEN_FILE))
     if summary:
         print(summary)
     if trusted:
-        print("Behind a tunnel: the client address comes from the tunnel's header (IPHONE_MCP_TRUSTED_PROXY).")
+        print(t("remote.behind_tunnel"))
     if not is_loopback(host):
-        print(f"! Listening on {host}: reachable from every network this computer is in. Prefer the default")
-        print("  127.0.0.1 behind Tailscale Serve or Cloudflare Tunnel. Never expose port 8100 (WebDriverAgent).")
-    print(f"Tool calls are logged to {AUDIT_LOG} (JSON lines). Health check: {HEALTH_PATH}. Stop with Ctrl+C.")
+        print(t("remote.exposed", host=host))
+    print(t("remote.audit", file=AUDIT_LOG, health=HEALTH_PATH))
     sys.stdout.flush()
 
     # Session IDs in the SDK's info lines work like short-lived credentials: keep them out of the terminal.
     for name in ("mcp.server.streamable_http", "mcp.server.streamable_http_manager"):
         logging.getLogger(name).setLevel(logging.WARNING)
 
+    from . import autounlock, server
     from .server import conn
 
+    server.REMOTE = True
+    if autounlock.enabled(conn.udid):
+        print(t("unlock.remote_banner_allowed" if autounlock.remote_allowed() else "unlock.remote_banner_off"))
     paths.register_client(os.getpid(), conn.udid)  # same iPhone key as the cleanup in server.py
     try:
         uvicorn.run(build_app(token, verifier=verifier, oauth=oauth_config), host=host, port=port, log_level="warning")

@@ -11,7 +11,8 @@ import shutil
 import subprocess
 import sys
 
-from . import __version__, paths
+from . import __version__, i18n, paths
+from .i18n import t
 
 
 def _doctor() -> int:
@@ -26,7 +27,8 @@ def _doctor() -> int:
         ok = ok and good is not False
         print(f"{mark} {text}")
 
-    line(True, f"iphone-mcp {__version__} on {sys.platform}")
+    line(True, t("doctor.version", version=__version__, platform=sys.platform))
+    line(None, t("doctor.language", name=i18n.LANGUAGES[i18n.language()], codes=", ".join(i18n.LANGUAGES)))
     if paths.IS_MAC:
         xb = shutil.which("xcodebuild")
         ver = (
@@ -34,13 +36,11 @@ def _doctor() -> int:
             if xb
             else ""
         )
-        line(bool(ver), ver or "Xcode not found (needed for setup/start)")
+        line(bool(ver), ver or t("doctor.no_xcode"))
         teams = find_teams()
         line(
             bool(teams),
-            f"Signing teams: {', '.join(teams)}"
-            if teams
-            else "No 'Apple Development' certificate (Xcode → Settings → Accounts)",
+            t("doctor.teams", teams=", ".join(teams)) if teams else t("doctor.no_certificate"),
         )
     conn = Connection()
     configured = paths.configured_devices()
@@ -48,40 +48,49 @@ def _doctor() -> int:
     def tags(udid: str | None) -> str:
         marks = []
         if udid and udid == conn.udid:
-            marks.append("controlled by this config")
+            marks.append(t("doctor.tag_controlled"))
         if udid in configured:
-            marks.append("set up")
+            marks.append(t("doctor.tag_setup"))
         return f" [{', '.join(marks)}]" if marks else ""
 
     if paths.IS_MAC:
         devices = asyncio.run(coredevice_devices())
         if not devices:
-            line(False, "No iPhone known to Xcode – connect it by cable once and tap 'Trust'")
+            line(False, t("doctor.no_iphone"))
         for d in devices:
             reach = d.get("tunnelState") != "unavailable"
             transport = str(d.get("transportType") or "-")
-            via = {"wired": "cable", "localNetwork": "Wi-Fi"}.get(transport, transport)
+            via = {"wired": t("common.cable"), "localNetwork": t("common.wifi")}.get(transport, transport)
             line(
                 reach,
-                f"{d['name']} ({d.get('model')}, iOS {d.get('os')}), UDID {d.get('udid')}: {d.get('tunnelState')} "
-                f"via {via}, developer mode {d.get('developerMode')}{tags(d.get('udid'))}",
+                t(
+                    "doctor.device",
+                    name=d["name"],
+                    model=d.get("model"),
+                    ios=d.get("os"),
+                    udid=d.get("udid"),
+                    state=d.get("tunnelState"),
+                    via=via,
+                    devmode=d.get("developerMode"),
+                    tags=tags(d.get("udid")),
+                ),
             )
     else:
-        line(None, "Not macOS: WebDriverAgent is launched without Xcode (pymobiledevice3)")
+        line(None, t("doctor.not_mac"))
     for dev in asyncio.run(usbmux_devices_all()):
-        line(True, f"usbmux sees {dev.serial} via {dev.connection_type}{tags(dev.serial)}")
+        line(True, t("doctor.usbmux", serial=dev.serial, via=dev.connection_type, tags=tags(dev.serial)))
     if conn.udid:
-        line(True, f"This config controls {conn.udid} (from {conn.udid_source})")
+        line(True, t("doctor.controls", udid=conn.udid, source=conn.udid_source))
     if len(configured) > 1 and not os.environ.get("IPHONE_MCP_UDID"):
-        line(None, f"{len(configured)} iPhones set up: give each MCP server its own IPHONE_MCP_UDID")
+        line(None, t("doctor.several", count=len(configured)))
 
     from . import policy
 
     try:
         active = policy.load()
-        line(None, active.summary() if active else "No admin policy (all tools allowed – the default)")
+        line(None, active.summary() if active else t("doctor.no_policy"))
     except policy.PolicyError as e:
-        line(False, f"Admin policy invalid, the server will not start: {e}")
+        line(False, t("doctor.policy_invalid", error=e))
 
     cfg = paths.wda_config(conn.udid)
     launcher = conn.launcher
@@ -92,29 +101,28 @@ def _doctor() -> int:
         )
         line(
             built,
-            f"WebDriverAgent built with Xcode (team {cfg.get('team')}) for: {names}"
-            if built
-            else "WebDriverAgent not built yet – run: iphone-mcp setup",
+            t("doctor.built", team=cfg.get("team"), names=names) if built else t("doctor.not_built"),
         )
     else:
         runner = cfg.get("runner_bundle_id")
         line(
             bool(runner) or None,
-            f"Launch without Xcode, runner {runner}"
-            if runner
-            else "Launch without Xcode – install WebDriverAgent first: iphone-mcp setup --prebuilt, then --ipa",
+            t("doctor.runner", runner=runner) if runner else t("doctor.no_runner"),
         )
-    line(True, f"Keep-awake during sessions: {'on' if conn.keep_awake else 'off'}")
+    line(True, t("doctor.keep_awake", state=t("common.on") if conn.keep_awake else t("common.off")))
+    from . import autounlock
 
-    async def probe() -> str:
+    line(None, t("doctor.auto_unlock", state=t("common.on") if autounlock.enabled(conn.udid) else t("common.off")))
+
+    async def probe() -> tuple[bool, str]:
         try:
             await conn.get()
-            return f"WebDriverAgent reachable via {conn.transport}"
+            return True, t("doctor.reachable", transport=conn.transport)
         except Exception as e:  # noqa: BLE001
-            return f"WebDriverAgent not running ({str(e).split('.')[0]}) – the agent starts it with iphone_start_agent"
+            return False, t("doctor.not_running", reason=str(e).split(".")[0])
 
-    msg = asyncio.run(probe())
-    line(True if msg.startswith("WebDriverAgent reachable") else None, msg)
+    reachable, msg = asyncio.run(probe())
+    line(True if reachable else None, msg)
     return 0 if ok else 1
 
 
@@ -128,7 +136,7 @@ def _start() -> int:
 
     try:
         print(asyncio.run(go()))
-        print("xcodebuild keeps running in the background; stop it with: iphone-mcp stop")
+        print(t("start.background"))
         return 0
     except Exception as e:  # noqa: BLE001
         print(f"✗ {e}", file=sys.stderr)
@@ -139,6 +147,43 @@ def _stop() -> int:
     from .connection import Connection
 
     print(asyncio.run(Connection().stop_wda()))
+    return 0
+
+
+def _auto_unlock(action: str, udid: str | None) -> int:
+    import getpass
+
+    from . import autounlock
+    from .connection import Connection
+
+    udid = udid or Connection().udid
+    name = udid or t("unlock.default_name")
+    if action == "status":
+        print(t("unlock.status", name=name, state=t("common.on") if autounlock.enabled(udid) else t("common.off")))
+        remote = t("unlock.remote_allowed") if autounlock.remote_allowed() else t("unlock.remote_off")
+        print(t("unlock.remote", state=remote))
+        return 0
+    if action == "off":
+        print(t("unlock.off_deleted" if autounlock.clear(udid) else "unlock.off", name=name))
+        return 0
+    if not sys.stdin.isatty():
+        print(t("unlock.need_tty"), file=sys.stderr)
+        return 2
+    print(t("unlock.warning"))
+    yes = t("unlock.yes_word")
+    if input(t("unlock.confirm", yes=yes, name=name)).strip().lower() not in ("yes", yes.lower()):
+        print(t("unlock.nothing_changed"))
+        return 1
+    first = getpass.getpass(t("unlock.passcode_prompt"))
+    if first != getpass.getpass(t("unlock.again_prompt")):
+        print(t("unlock.differ"), file=sys.stderr)
+        return 1
+    try:
+        autounlock.store(udid, first)
+    except autounlock.AutoUnlockError as e:
+        print(f"✗ {e}", file=sys.stderr)
+        return 1
+    print(t("unlock.on", name=name))
     return 0
 
 
@@ -173,6 +218,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("selftest", help="exercise the tools on the iPhone with harmless actions")
     sub.add_parser("start", help="start WebDriverAgent without an MCP client")
     sub.add_parser("stop", help="stop WebDriverAgent")
+    p_unlock = sub.add_parser(
+        "auto-unlock",
+        help="let iphone-mcp enter the passcode when the iPhone is locked (off by default; read the warning)",
+    )
+    p_unlock.add_argument("action", choices=["on", "off", "status"])
+    p_unlock.add_argument("--udid", help="device UDID if several iPhones are set up")
     args = parser.parse_args(argv)
 
     if args.command == "setup":
@@ -189,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
         return _start()
     if args.command == "stop":
         return _stop()
+    if args.command == "auto-unlock":
+        return _auto_unlock(args.action, args.udid)
     if args.command == "serve" and args.http:
         from .remote import serve_http
 

@@ -181,7 +181,8 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 | `iphone_ui_tree` | Visible elements with text and center point |
 | `iphone_wait_for` | Wait until a text appears (or disappears) – no guessing of delays |
 | `iphone_tap` | Tap, double-tap or long-press at coordinates |
-| `iphone_tap_text` | Tap the element showing a given text |
+| `iphone_tap_text` | Tap, double-tap or long-press the element showing a given text |
+| `iphone_drag` | Touch and hold, then drag and drop (move icons, reorder rows) |
 | `iphone_swipe` · `iphone_scroll` | Swipe / scroll in any direction; open notifications or Control Center |
 | `iphone_pinch` | Two-finger pinch to zoom in or out, and rotate |
 | `iphone_type` | Type into the focused field, replace or clear its content, optionally press Return |
@@ -190,6 +191,10 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 | `iphone_keep_awake` | Turn the no-auto-lock behaviour on or off |
 | `iphone_list_apps` · `iphone_launch_app` · `iphone_close_app` | List, launch (name or bundle ID), terminate apps |
 | `iphone_open_url` | Open a URL or deep link |
+| `iphone_alert` | Read, accept or dismiss an alert or permission dialog |
+| `iphone_set_clipboard` | Put text on the clipboard for pasting (reading it is deliberately not offered) |
+| `iphone_list_devices` · `iphone_select_device` | List reachable iPhones; switch this server to another one |
+| `iphone_batch` | Up to 50 steps in one call, each checked like a single call; stops on errors or a locked phone, optional final screenshot |
 
 ## 📶 Wi-Fi
 
@@ -323,6 +328,8 @@ claude mcp add iphone-b -e IPHONE_MCP_UDID=<udid-b> -- uvx iphone-mcp
   start the servers, since it rebuilds that shared build.
 - A server without `IPHONE_MCP_UDID` controls the iPhone you ran `setup` for last, as before.
 - `iphone_status` names the iPhone (name, model and UDID) a server controls.
+- Within one server, `iphone_list_devices` lists every reachable iPhone and `iphone_select_device` switches to
+  another set-up one – handy when one agent works with several phones one after the other.
 - Separate config directories per iPhone (`IPHONE_MCP_CONFIG_DIR`) are no longer needed.
 
 Tested so far with one physical iPhone per server; two physical iPhones at once have not been tested yet.
@@ -339,12 +346,22 @@ Reports are welcome.
 | `iphone-mcp setup --prebuilt` · `--ipa FILE` | Without Xcode: download the prebuilt app / install a signed one |
 | `iphone-mcp selftest` | Try the tools on the iPhone with harmless actions (Settings, scrolling, back) |
 | `iphone-mcp start` · `stop` | Start / stop WebDriverAgent without an MCP client |
+| `iphone-mcp auto-unlock on` · `off` · `status` | Optional automatic unlock for test devices ([read the warning](#auto-unlock-optional-off-by-default)) |
+
+The command line speaks **12 languages**: English, 中文, हिन्दी, Español, العربية, Français, বাংলা,
+Português, Русский, Bahasa Indonesia, Български and Deutsch – the ten most spoken languages plus Bulgarian and
+German. It follows your system language; `IPHONE_MCP_LANG=bg` (or `zh`, `hi`, `es`, `ar`, `fr`, `bn`, `pt`,
+`ru`, `id`, `de`, `en`) picks one. The MCP tools stay in English on purpose: the model reads them and works
+best with one stable language, and it answers you in yours anyway. The translations were made with AI help;
+corrections from native speakers are very welcome (`iphone_mcp/locales/<lang>.json`).
 
 ## ⚙️ Configuration
 
 | Environment variable | Meaning |
 |---|---|
-| `IPHONE_MCP_UDID` | The iPhone this server controls; one server per iPhone (see [Several iPhones](#-several-iphones)) |
+| `IPHONE_MCP_UDID` | The iPhone this server controls; one server per iPhone (see [Several iPhones](#-several-iphones)). Also stops `iphone_select_device` from switching |
+| `IPHONE_MCP_LANG` | Language of the command line: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `bn`, `pt`, `ru`, `id`, `bg`, `de` (default: system language) |
+| `IPHONE_MCP_AUTO_UNLOCK_REMOTE` | `0` (default). `1` lets auto-unlock work over `serve --http` too |
 | `IPHONE_MCP_MODE` | `auto` (default), `usb` or `wifi` |
 | `IPHONE_MCP_ALLOW_PLAIN_WIFI` | `0` (default). `1` also allows the two unencrypted Wi-Fi routes to WebDriverAgent – usbmux over Wi-Fi sync and the iPhone's last known Wi-Fi IP. Only on networks you trust; the Xcode tunnel and the pymobiledevice3 tunnel are encrypted and need no opt-in |
 | `IPHONE_MCP_WDA_URL` | Fixed WebDriverAgent address, e.g. `http://192.168.1.42:8100` |
@@ -398,9 +415,32 @@ their parameters and annotations**, the **CLI commands** and the **environment v
 This gives an AI agent hands on your real phone, with your accounts, messages and payment methods.
 
 - The server tells the agent to **ask before anything with real-world effect**: sending messages, purchases, payments, deleting data, changing account or security settings. Watch what it does anyway, and keep your client's tool approvals on.
-- iphone-mcp never types passwords or passcodes.
+- iphone-mcp never types passwords, and never a passcode unless you turn on **auto-unlock** yourself (below).
 - While WebDriverAgent runs, it listens on port 8100 on the iPhone **without authentication**. Use trusted networks only, and stop it when you're done (`iphone-mcp stop`).
 - For access from outside your network use `iphone-mcp serve --http` behind Tailscale or Cloudflare Tunnel ([Remote access](#-remote-access-support)), never port 8100 itself.
+
+### Auto-unlock (optional, off by default)
+
+For unattended test devices, iphone-mcp can enter the iPhone's passcode itself when the agent unlocks the
+phone. **This is a real risk on a personal phone:** whoever can use iphone-mcp – an agent, a prompt injection
+in a page it reads, anyone with your remote token – can then unlock it and act in every app. Use it only on
+test or company devices without personal data.
+
+```bash
+pip install 'iphone-mcp[auto-unlock]'   # or: uvx --with keyring iphone-mcp auto-unlock on
+iphone-mcp auto-unlock on               # shows the warning, asks for "yes" and the passcode twice
+iphone-mcp auto-unlock status
+iphone-mcp auto-unlock off
+```
+
+- The passcode is kept in the system's credential store (macOS Keychain, Windows Credential Manager, Secret
+  Service on Linux) – never in a file, a log or a tool result. Without a secure store it stays off.
+- **Experimental:** entering the code on the lock-screen keypad has not been verified on a device yet;
+  reports welcome.
+- **One attempt:** if the iPhone is still locked afterwards, auto-unlock switches itself off, so a wrong code
+  never counts towards iOS's erase limit.
+- Over `serve --http` it is off unless `IPHONE_MCP_AUTO_UNLOCK_REMOTE=1`; an admin policy can forbid it
+  (`auto_unlock = false`).
 
 What iphone-mcp does and does not protect against, and why: [docs/security-assurance.md](docs/security-assurance.md).
 See [SECURITY.md](SECURITY.md) for how to report vulnerabilities and how to verify releases, and the

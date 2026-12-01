@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from iphone_mcp import paths, setup_wda
+from iphone_mcp.i18n import t
 
 UDID = "00008130-000A0A0A0A0A0A0A"
 OTHER = "00008130-000B0B0B0B0B0B0B"
@@ -329,7 +330,7 @@ def test_setup_with_ipa_records_runner(isolated_paths, monkeypatch, capsys):
     assert paths.load(paths.WDA_FILE)["udid"] == UDID
     out = capsys.readouterr().out
     assert "✓ Installed. iphone-mcp will start com.example.wda.xctrunner without Xcode." in out
-    assert "iPhones set up so far" in out and setup_wda.SPONSOR_LINE in out
+    assert "iPhones set up so far" in out and t("setup.sponsor") in out
 
 
 def test_setup_with_bad_ipa_fails(isolated_paths, tmp_path, capsys):

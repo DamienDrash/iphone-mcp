@@ -4,9 +4,36 @@
 
 ### Added
 
+- **`iphone_batch`:** up to 50 steps in one call, each a normal tool call with the same argument checks and
+  admin policy (a tool switched off by `deny_tools` cannot run in a batch either). Per step: a pause after it
+  and `optional` for dialogs that may not appear. The batch stops at the first failed step, when the iPhone
+  gets locked, or after 300 s, reports every step, and can end with a UI tree or screenshot. The remote audit
+  log lists the tool of every step.
+- **`iphone_drag`:** touch and hold, then drag and drop – move home-screen icons, reorder rows, drag text.
+- **`iphone_tap_text`** can double-tap and long-press (`gesture`, `hold_seconds`), e.g. for context menus.
+- **`iphone_alert`:** read, accept or dismiss an alert or permission dialog, or tap a named button.
+- **`iphone_set_clipboard`:** put text on the clipboard for pasting, checked afterwards. iOS 27 only lets the
+  automation agent write the clipboard while it is in front, so the screen switches to it for about a second
+  and back. Reading the clipboard is deliberately not offered.
+- **`iphone_list_devices`** and **`iphone_select_device`:** list reachable iPhones and switch the server to
+  another set-up iPhone. Switching is refused when `IPHONE_MCP_UDID` pins the server to one iPhone.
+
 - **SBOM:** each GitHub release attaches a CycloneDX 1.6 software bill of materials of the runtime
   dependencies (`iphone-mcp-<version>.cdx.json`), signed and bound to the wheel and sdist with a GitHub
   attestation. CI builds it on every change (`scripts/sbom.sh`). How to verify: [SECURITY.md](SECURITY.md).
+
+- **Auto-unlock (optional, off by default):** `iphone-mcp auto-unlock on|off|status` lets iphone-mcp enter
+  the passcode when `iphone_lock(action='unlock')` finds the iPhone locked. Turned on only in an interactive
+  terminal after a risk warning; the passcode is kept in the OS credential store via the optional
+  `keyring` package (`pip install 'iphone-mcp[auto-unlock]'`), never in a file or tool result. One attempt:
+  a wrong code switches it off. **Experimental:** entering the code on the lock-screen keypad is not yet
+  verified on a device. Off over `serve --http` unless `IPHONE_MCP_AUTO_UNLOCK_REMOTE=1`; the admin
+  policy can forbid it with `auto_unlock = false`.
+
+- **Command line in 12 languages:** setup, doctor, selftest, auto-unlock and the remote banner speak English,
+  Chinese, Hindi, Spanish, Arabic, French, Bengali, Portuguese, Russian, Indonesian, Bulgarian and German –
+  from the system language or `IPHONE_MCP_LANG`. MCP tool texts stay English for the model. Translations made
+  with AI help; corrections welcome.
 
 ### Security
 
@@ -17,6 +44,13 @@
   `iphone_mcp/forwarder.py`.
 
 ### Fixed
+
+- **iOS 27:** `iphone_tap_text` scrolls an element that reaches into the bottom tenth of the screen into view
+  before tapping. Its center was under the home indicator or the new bottom search bar, where iOS swallowed
+  the tap (the Settings list in `iphone-mcp selftest` failed there). An element that stays under the home
+  indicator is not tapped.
+- `iphone_lock(action='unlock')` on an iPhone with a passcode returned WebDriverAgent's timeout error instead
+  of asking the user to unlock it.
 
 - The 1.2.0 source distribution contained the test suite's `.hypothesis/` example database (test inputs
   only, no secrets), which also made it differ from a local rebuild; the wheel was not affected. Releases
