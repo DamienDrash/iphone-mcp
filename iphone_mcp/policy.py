@@ -88,7 +88,16 @@ class Policy:
                 f"Open an allowed app with iphone_launch_app: {', '.join(sorted(self.allowed_apps))}"
             )
 
+    def check_system_panel(self) -> None:
+        """Control Center and Notification Center act outside the allowed apps."""
+        if self.allowed_apps:
+            raise PolicyDenied(
+                f"system panels are off under the admin policy ({self.source}): it only allows these apps: "
+                f"{', '.join(sorted(self.allowed_apps))}"
+            )
+
     def check_url(self, url: str) -> None:
+        url = _with_root_path(url.strip())
         if self.allowed_urls and not any(url.startswith(prefix) for prefix in self.allowed_urls):
             raise PolicyDenied(
                 f"the admin policy ({self.source}) only allows URLs starting with: {', '.join(self.allowed_urls)}"
@@ -105,6 +114,16 @@ class Policy:
         if self.allowed_urls:
             parts.append(f"URLs: {', '.join(self.allowed_urls)}")
         return f"Admin policy {self.source}: " + ("; ".join(parts) or "no restrictions")
+
+
+def _with_root_path(url: str) -> str:
+    """`https://host` → `https://host/`, so a prefix ends at the host name: without it, the prefix
+    `https://staging.example.com` would also match `https://staging.example.com.evil.net` or
+    `https://staging.example.com@evil.net`."""
+    scheme, sep, rest = url.partition("://")
+    if sep and scheme.lower() in ("http", "https") and not any(c in rest for c in "/?#"):
+        return url + "/"
+    return url
 
 
 def _strings(data: dict, key: str, source: Path) -> list[str]:
@@ -131,7 +150,7 @@ def parse(data: object, source: Path, known_tools: set[str] | None = None) -> Po
         read_only=read_only,
         allowed_apps=frozenset(_strings(data, "allowed_apps", source)),
         deny_tools=frozenset(deny),
-        allowed_urls=tuple(_strings(data, "allowed_urls", source)),
+        allowed_urls=tuple(_with_root_path(u) for u in _strings(data, "allowed_urls", source)),
     )
 
 

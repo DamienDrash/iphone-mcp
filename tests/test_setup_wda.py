@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """`iphone-mcp setup` with Xcode and without, with every external command mocked."""
 
+import hashlib
+import io
 import json
 import plistlib
 import subprocess
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -97,13 +100,28 @@ def test_pick_device_needs_udid_with_several_iphones(monkeypatch):
 
 
 # ---------------------------------------------------------------- source and build
+PINNED = setup_wda.KNOWN_COMMITS[setup_wda.WDA_REF]
+
+
 def test_ensure_source_keeps_matching_checkout(isolated_paths, monkeypatch):
     (paths.WDA_SRC / "WebDriverAgent.xcodeproj").mkdir(parents=True)
     calls = []
-    monkeypatch.setattr(setup_wda, "_run", lambda cmd, **kw: calls.append(cmd) or completed(setup_wda.WDA_REF + "\n"))
+    monkeypatch.setattr(setup_wda, "_run", lambda cmd, **kw: calls.append(cmd) or completed(PINNED + "\n"))
     setup_wda.ensure_source()
-    assert len(calls) == 1 and calls[0][3:] == ["describe", "--tags", "--exact-match"]
+    assert len(calls) == 1 and calls[0][3:] == ["rev-parse", "HEAD"]
     assert paths.WDA_SRC.exists()
+
+
+def test_ensure_source_needs_a_commit_for_other_releases(isolated_paths, monkeypatch):
+    monkeypatch.setattr(setup_wda, "WDA_REF", "v99.0.0")
+    calls = []
+    monkeypatch.setattr(setup_wda, "_run", lambda cmd, **kw: calls.append(cmd) or completed("abc\n"))
+    with pytest.raises(setup_wda.SetupError, match="IPHONE_MCP_WDA_COMMIT"):
+        setup_wda.ensure_source()
+    assert calls == []  # nothing is downloaded without a commit to check against
+    monkeypatch.setenv("IPHONE_MCP_WDA_COMMIT", "ABC")
+    setup_wda.ensure_source()  # clone, then rev-parse matches "abc"
+    assert calls[0][1] == "clone"
 
 
 def test_ensure_source_replaces_other_version(isolated_paths, monkeypatch, capsys):
@@ -112,7 +130,9 @@ def test_ensure_source_replaces_other_version(isolated_paths, monkeypatch, capsy
 
     def fake_run(cmd, **kw):
         calls.append(cmd)
-        return completed("v1.0.0") if "describe" in cmd else completed()
+        if "rev-parse" in cmd:
+            return completed(("0" * 40 if len(calls) == 1 else PINNED) + "\n")  # old checkout, then the clone
+        return completed()
 
     monkeypatch.setattr(setup_wda, "_run", fake_run)
     setup_wda.ensure_source()
@@ -128,6 +148,19 @@ def test_ensure_source_replaces_other_version(isolated_paths, monkeypatch, capsy
         str(paths.WDA_SRC),
     ]
     assert f"Downloading WebDriverAgent {setup_wda.WDA_REF}" in capsys.readouterr().out
+
+
+def test_ensure_source_rejects_a_moved_tag(isolated_paths, monkeypatch):
+    def fake_run(cmd, **kw):
+        if "clone" in cmd:
+            (paths.WDA_SRC / "WebDriverAgent.xcodeproj").mkdir(parents=True)
+            return completed()
+        return completed("0" * 40 + "\n")  # rev-parse: not the pinned commit
+
+    monkeypatch.setattr(setup_wda, "_run", fake_run)
+    with pytest.raises(setup_wda.SetupError, match="expected 02cb92f0"):
+        setup_wda.ensure_source()
+    assert not paths.WDA_SRC.exists()  # nothing unverified is left to build
 
 
 def test_ensure_source_reports_clone_failure(isolated_paths, monkeypatch):
@@ -176,18 +209,30 @@ def test_build_failure_shows_log_tail(isolated_paths, monkeypatch):
 
 
 # ---------------------------------------------------------------- without Xcode
-def test_download_prebuilt_repackages_as_ipa(isolated_paths, monkeypatch):
-    urls = []
+def runner_zip() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("WebDriverAgentRunner-Runner.app/", "")
+        z.writestr("WebDriverAgentRunner-Runner.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": "x"}))
+        z.writestr("WebDriverAgentRunner-Runner.app.dSYM/Contents/Info.plist", "debug")
+        z.writestr("Payload/Other.app/binary", "bin")
+    return buf.getvalue()
 
+
+def serve_download(monkeypatch, data: bytes, urls: list | None = None) -> None:
     def urlretrieve(url, target):
-        urls.append(url)
-        with zipfile.ZipFile(target, "w") as z:
-            z.writestr("WebDriverAgentRunner-Runner.app/", "")
-            z.writestr("WebDriverAgentRunner-Runner.app/Info.plist", plistlib.dumps({"CFBundleIdentifier": "x"}))
-            z.writestr("WebDriverAgentRunner-Runner.app.dSYM/Contents/Info.plist", "debug")
-            z.writestr("Payload/Other.app/binary", "bin")
+        if urls is not None:
+            urls.append(url)
+        Path(target).write_bytes(data)
 
     monkeypatch.setattr(setup_wda.urllib.request, "urlretrieve", urlretrieve)
+
+
+def test_download_prebuilt_repackages_as_ipa(isolated_paths, monkeypatch):
+    urls: list[str] = []
+    data = runner_zip()
+    monkeypatch.setitem(setup_wda.PREBUILT_SHA256, setup_wda.WDA_REF, hashlib.sha256(data).hexdigest())
+    serve_download(monkeypatch, data, urls)
     ipa = setup_wda.download_prebuilt()
     assert ipa == setup_wda.UNSIGNED_IPA
     assert urls == [setup_wda.PREBUILT_URL.format(ref=setup_wda.WDA_REF)]
@@ -197,6 +242,23 @@ def test_download_prebuilt_repackages_as_ipa(isolated_paths, monkeypatch):
             "Payload/WebDriverAgentRunner-Runner.app/Info.plist",
         ]
     assert setup_wda.ipa_bundle_id(ipa) == "x"
+
+
+def test_download_prebuilt_rejects_a_changed_file(isolated_paths, monkeypatch):
+    serve_download(monkeypatch, runner_zip())  # does not match the pinned release's checksum
+    with pytest.raises(setup_wda.SetupError, match="Checksum mismatch"):
+        setup_wda.download_prebuilt()
+    assert not setup_wda.UNSIGNED_IPA.exists()
+
+
+def test_download_prebuilt_needs_a_checksum_for_other_releases(isolated_paths, monkeypatch):
+    data = runner_zip()
+    monkeypatch.setattr(setup_wda, "WDA_REF", "v99.0.0")
+    serve_download(monkeypatch, data)
+    with pytest.raises(setup_wda.SetupError, match="IPHONE_MCP_WDA_SHA256"):
+        setup_wda.download_prebuilt()
+    monkeypatch.setenv("IPHONE_MCP_WDA_SHA256", hashlib.sha256(data).hexdigest().upper())
+    assert setup_wda.download_prebuilt() == setup_wda.UNSIGNED_IPA
 
 
 def test_download_prebuilt_reports_network_errors(isolated_paths, monkeypatch):

@@ -367,7 +367,7 @@ def test_get_via_usbmux_skips_devices_that_cannot_forward(isolated_paths, monkey
         SimpleNamespace(serial=UDID, connection_type="Network"),
     ]
     no_coredevice(monkeypatch, [], mux)
-    c = new_conn(monkeypatch)
+    c = new_conn(monkeypatch, IPHONE_MCP_ALLOW_PLAIN_WIFI="1")
     forwarded, stopped = [], []
 
     async def start_forward(serial, kind):
@@ -383,7 +383,7 @@ def test_get_via_usbmux_skips_devices_that_cannot_forward(isolated_paths, monkey
     monkeypatch.setattr(c, "_stop_forward", stop_forward)
     fake_client.reachable = {"http://127.0.0.1:4321"}
     asyncio.run(c.get())
-    assert forwarded == [(UDID, "Network")] and c.transport == "Wi-Fi (usbmux)"
+    assert forwarded == [(UDID, "Network")] and c.transport == "Wi-Fi (usbmux, unencrypted)"
 
     fake_client.reachable = set()  # forwarding works, but WebDriverAgent does not answer
     c.client = None
@@ -392,13 +392,39 @@ def test_get_via_usbmux_skips_devices_that_cannot_forward(isolated_paths, monkey
     assert stopped  # the useless forwarder is torn down
 
 
-def test_get_falls_back_to_last_wifi_ip(isolated_paths, monkeypatch, fake_client):
+def test_get_falls_back_to_last_wifi_ip_only_when_allowed(isolated_paths, monkeypatch, fake_client):
     no_coredevice(monkeypatch)
     paths.update_device_state(UDID, last_ip="10.0.0.3")
-    c = new_conn(monkeypatch, IPHONE_MCP_UDID=UDID, IPHONE_MCP_MODE="wifi")
+    c = new_conn(monkeypatch, IPHONE_MCP_UDID=UDID, IPHONE_MCP_MODE="wifi", IPHONE_MCP_ALLOW_PLAIN_WIFI="1")
     fake_client.reachable = {"http://10.0.0.3:8100"}
     asyncio.run(c.get())
-    assert c.transport == "Wi-Fi (10.0.0.3)"
+    assert c.transport == "Wi-Fi (10.0.0.3, unencrypted)"
+
+
+def test_plain_wifi_routes_are_off_by_default(isolated_paths, monkeypatch, fake_client):
+    # Plain HTTP across the network (last known IP, usbmux Wi-Fi sync) must not be used without opt-in.
+    no_coredevice(monkeypatch, [], [SimpleNamespace(serial=UDID, connection_type="Network")])
+    paths.update_device_state(UDID, last_ip="10.0.0.3")
+    c = new_conn(monkeypatch, IPHONE_MCP_UDID=UDID)
+    forwarded = []
+
+    async def start_forward(serial, kind):
+        forwarded.append((serial, kind))
+        return 4321
+
+    monkeypatch.setattr(c, "_start_forward", start_forward)
+    fake_client.reachable = {"http://10.0.0.3:8100", "http://127.0.0.1:4321"}
+    with pytest.raises(WDAConnectionError, match="IPHONE_MCP_ALLOW_PLAIN_WIFI=1"):
+        asyncio.run(c.get())
+    assert forwarded == [] and c.client is None
+
+
+def test_no_plain_wifi_hint_without_a_plain_route(isolated_paths, monkeypatch, fake_client):
+    no_coredevice(monkeypatch)
+    c = new_conn(monkeypatch, IPHONE_MCP_UDID=UDID)
+    with pytest.raises(WDAConnectionError) as e:
+        asyncio.run(c.get())
+    assert "ALLOW_PLAIN_WIFI" not in str(e.value)
 
 
 # ---------------------------------------------------------------- recover
@@ -514,6 +540,7 @@ def test_start_wda_times_out(xcodebuild, monkeypatch):
 def test_start_wda_replaces_a_stale_foreign_xcodebuild(xcodebuild, monkeypatch):
     alive = {111}
     monkeypatch.setattr(paths, "pid_alive", lambda pid: pid in alive)
+    monkeypatch.setattr(paths, "process_name", lambda pid: "xcodebuild")  # stands in for xcodebuild
     monkeypatch.setattr(connection, "STALE_AFTER", -1)
     paths.update_device_state(UDID, wda_pid=111)
     paths.LOG_DIR.mkdir(parents=True)  # written by the other server that started xcodebuild 111
@@ -674,6 +701,38 @@ def test_stop_wda_falls_back_to_kill_without_killpg(isolated_paths, monkeypatch)
     assert paths.device_state(UDID)["wda_pid"] is None
 
 
+def test_stop_wda_never_signals_a_reused_pid(isolated_paths, monkeypatch):
+    # Regression (security review): after a crash or reboot the stored PID can belong to another program.
+    killed = []
+    monkeypatch.setattr(connection.os, "killpg", lambda pid, sig: killed.append(pid), raising=False)
+    monkeypatch.setattr(connection.os, "kill", lambda pid, sig: killed.append(pid))
+    monkeypatch.setattr(paths, "pid_alive", lambda pid: True)
+    monkeypatch.setattr(paths, "process_name", lambda pid: "Safari")
+    paths.update_device_state(UDID, wda_pid=999)
+    c = new_conn(monkeypatch, IPHONE_MCP_UDID=UDID)
+    assert c.wda_running_pid() is None
+    assert asyncio.run(c.stop_wda()) == "WebDriverAgent was not running (not started by iphone-mcp)."
+    assert killed == []
+
+
+def test_process_name_reads_ps(monkeypatch):
+    monkeypatch.setattr(paths.os, "name", "posix")
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append(cmd)
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout="/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild\n"
+        )
+
+    monkeypatch.setattr(paths.subprocess, "run", run)
+    assert paths.process_name(42) == "xcodebuild" and seen == [["ps", "-o", "comm=", "-p", "42"]]
+    monkeypatch.setattr(paths.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout=""))
+    assert paths.process_name(42) is None
+    monkeypatch.setattr(paths.os, "name", "nt")
+    assert paths.process_name(42) is None
+
+
 def test_stop_wda_ignores_a_process_that_is_already_gone(isolated_paths, monkeypatch):
     def gone(pid, sig):
         raise ProcessLookupError(pid)
@@ -681,6 +740,7 @@ def test_stop_wda_ignores_a_process_that_is_already_gone(isolated_paths, monkeyp
     monkeypatch.setattr(connection.os, "killpg", gone, raising=False)
     monkeypatch.setattr(connection.os, "kill", gone)
     monkeypatch.setattr(paths, "pid_alive", lambda pid: True)
+    monkeypatch.setattr(paths, "process_name", lambda pid: "xcodebuild")  # stands in for xcodebuild
     paths.update_device_state(UDID, wda_pid=999)
     c = new_conn(monkeypatch, IPHONE_MCP_UDID=UDID)
     assert asyncio.run(c.stop_wda()) == "WebDriverAgent stopped."

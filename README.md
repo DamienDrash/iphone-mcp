@@ -55,7 +55,7 @@ Tap, double-tap, long-press, **tap by text**, swipe, scroll, **pinch-zoom**, typ
 <td valign="top">
 
 ### 📶 Cable or Wi-Fi
-It picks the best route on its own: the Xcode tunnel, then usbmux, then the iPhone's last known Wi-Fi IP. If the cable drops out, it **reconnects over Wi-Fi**.
+It picks the best route on its own: the Xcode tunnel (encrypted, cable and Wi-Fi), then usbmux over the cable. If the cable drops out, it **reconnects over Wi-Fi** through the tunnel.
 
 </td>
 <td valign="top">
@@ -157,7 +157,7 @@ claude mcp add iphone -s user -- uv --directory "$PWD" run iphone-mcp
 ```mermaid
 flowchart LR
     A["Claude Code · Codex<br/>any MCP client"] -- stdio --> B["iphone-mcp"]
-    B -- "HTTP :8100<br/>Xcode tunnel · usbmux · Wi-Fi IP" --> C["WebDriverAgent<br/>on the iPhone"]
+    B -- "HTTP :8100<br/>Xcode tunnel · usbmux" --> C["WebDriverAgent<br/>on the iPhone"]
     B -. "launch: xcodebuild (macOS)<br/>or pymobiledevice3 (any OS)" .-> C
     C -- XCUITest --> D["iOS UI"]
 ```
@@ -197,7 +197,9 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 2. Put the iPhone and your Mac on the **same Wi-Fi**. The iPhone must be on Wi-Fi, not only on mobile data.
 3. Unplug. `uvx iphone-mcp doctor` should now say `connected via Wi-Fi`.
 
-iphone-mcp uses the tunnel that Xcode itself keeps to the phone. That tunnel works the same over cable and Wi-Fi, so a flaky cable is not a problem once Wi-Fi is set up.
+iphone-mcp uses the tunnel that Xcode itself keeps to the phone. That tunnel is encrypted and works the same over cable and Wi-Fi, so a flaky cable is not a problem once Wi-Fi is set up.
+
+Two older routes talk to WebDriverAgent **unencrypted** across the network – usbmux over Wi-Fi sync and the iPhone's last known Wi-Fi IP. They are off unless you set `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`; use that only on a network you trust.
 
 ## 🔆 Screen lock
 
@@ -232,11 +234,13 @@ is locked with a passcode, they have to unlock it – the agent can't, by design
 
 2. Make it reachable – pick one:
    - **[Tailscale](https://tailscale.com)** (simplest): install it on both computers, same tailnet, then
-     `tailscale serve --bg 8765` on the computer next to the iPhone. The address is
+     `tailscale serve --bg 8765` on the computer next to the iPhone, and start the server with
+     `IPHONE_MCP_TRUSTED_PROXY=tailscale iphone-mcp serve --http`. The address is
      `https://<machine>.<tailnet>.ts.net/mcp` and only devices in your tailnet can reach it.
    - **[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)**:
      `cloudflared tunnel --url http://127.0.0.1:8765` gives a public `https://…trycloudflare.com` address
-     (a named tunnel with Cloudflare Access is better for repeated use). Here the token is the only lock.
+     (a named tunnel with Cloudflare Access is better for repeated use); start the server with
+     `IPHONE_MCP_TRUSTED_PROXY=cloudflare`. Here the token is the only lock.
 
 3. On your side, add it as a remote MCP server:
 
@@ -255,7 +259,7 @@ is in; use it only inside a network you trust.
 
 Every tool call is logged as one JSON line with time, tool name and client address to `remote.log` in the log
 folder (no arguments, so no typed text and no screenshots), as are rejected requests; the file is rotated by
-size. After 10 failed sign-ins in a minute an address is blocked for the rest of that minute, and `GET /healthz`
+size. If the log cannot be written, tool calls are refused; requests over 4 MB are refused too. After 10 failed sign-ins in a minute an address is blocked for the rest of that minute, and `GET /healthz`
 answers without a token for uptime checks. For teams, remote mode can use company sign-in (OAuth) instead of
 the shared token – see [Teams & companies](#-teams--companies).
 
@@ -342,6 +346,7 @@ Reports are welcome.
 |---|---|
 | `IPHONE_MCP_UDID` | The iPhone this server controls; one server per iPhone (see [Several iPhones](#-several-iphones)) |
 | `IPHONE_MCP_MODE` | `auto` (default), `usb` or `wifi` |
+| `IPHONE_MCP_ALLOW_PLAIN_WIFI` | `0` (default). `1` also allows the two unencrypted Wi-Fi routes to WebDriverAgent – usbmux over Wi-Fi sync and the iPhone's last known Wi-Fi IP. Only on networks you trust; the Xcode tunnel and the pymobiledevice3 tunnel are encrypted and need no opt-in |
 | `IPHONE_MCP_WDA_URL` | Fixed WebDriverAgent address, e.g. `http://192.168.1.42:8100` |
 | `IPHONE_MCP_KEEP_AWAKE` | `1` (default) keeps the screen awake while connected, `0` turns it off |
 | `IPHONE_MCP_AUTO_RECOVER` | `1` (default) restarts WebDriverAgent and retries once if it crashed or the link dropped |
@@ -351,10 +356,12 @@ Reports are welcome.
 | `IPHONE_MCP_RUNNER_BUNDLE_ID` | Bundle ID of an installed WebDriverAgent runner (no-Xcode launch) |
 | `IPHONE_MCP_TOKEN` | Access token for `serve --http` (at least 16 characters); without it one is generated and stored |
 | `IPHONE_MCP_POLICY` | Optional admin policy file that limits apps and tools ([docs/enterprise.md](docs/enterprise.md#admin-policy)) |
+| `IPHONE_MCP_TRUSTED_PROXY` | `tailscale` or `cloudflare` when `serve --http` runs behind that tunnel: the client address it reports is used for the failed sign-in block and the audit log. Default `none`; only trusted for requests from 127.0.0.1 |
 | `IPHONE_MCP_RATE_LIMIT` | Requests per minute per client in `serve --http` (default 300, `0` = off) |
 | `IPHONE_MCP_AUDIT_MAX_MB` · `IPHONE_MCP_AUDIT_BACKUPS` | Rotation of the remote audit log (default 10 MB, 5 files) |
 | `IPHONE_MCP_OAUTH_ISSUER` · `…_AUDIENCE` · `…_SCOPES` · `IPHONE_MCP_PUBLIC_URL` | Optional company sign-in for `serve --http` ([docs/enterprise.md](docs/enterprise.md#company-sign-in-oauth)) |
-| `IPHONE_MCP_WDA_REF` | WebDriverAgent release to build or download (default: a tested one) |
+| `IPHONE_MCP_WDA_REF` | WebDriverAgent release to build or download (default: a tested one, verified by commit and checksum) |
+| `IPHONE_MCP_WDA_SHA256` | SHA-256 of `WebDriverAgentRunner-Runner.zip` when `setup --prebuilt` downloads a release other than the default |
 
 iphone-mcp writes files only to these places, never to your project:
 
@@ -396,7 +403,8 @@ This gives an AI agent hands on your real phone, with your accounts, messages an
 - For access from outside your network use `iphone-mcp serve --http` behind Tailscale or Cloudflare Tunnel ([Remote access](#-remote-access-support)), never port 8100 itself.
 
 What iphone-mcp does and does not protect against, and why: [docs/security-assurance.md](docs/security-assurance.md).
-See [SECURITY.md](SECURITY.md) for how to report vulnerabilities and how to verify releases.
+See [SECURITY.md](SECURITY.md) for how to report vulnerabilities and how to verify releases, and the
+[latest security review](docs/security-review-2026-12.md).
 
 ## 🏢 Teams & companies
 

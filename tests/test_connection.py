@@ -81,6 +81,7 @@ def conn_for(monkeypatch, udid):
 
 
 def test_runtime_state_is_kept_per_iphone(config, monkeypatch):
+    monkeypatch.setattr(paths, "process_name", lambda pid: "xcodebuild")  # stands in for xcodebuild
     me = os.getpid()
     paths.update_device_state(UDID_A, wda_pid=me, wda_owner="server", last_ip="10.0.0.1")
     paths.register_client(me, UDID_A)
@@ -96,6 +97,7 @@ def test_runtime_state_is_kept_per_iphone(config, monkeypatch):
 
 
 def test_stop_wda_only_touches_its_own_iphone(config, monkeypatch):
+    monkeypatch.setattr(paths, "process_name", lambda pid: "xcodebuild")  # stands in for xcodebuild
     killed = []
     monkeypatch.setattr(connection.os, "killpg", lambda pid, sig: killed.append(pid), raising=False)
     monkeypatch.setattr(connection.os, "kill", lambda pid, sig: killed.append(pid))

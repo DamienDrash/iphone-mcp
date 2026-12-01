@@ -190,9 +190,11 @@ def test_forwarder_pipes_both_directions():
         server = await asyncio.start_server(x._handle, "127.0.0.1", 0)
         port = server.sockets[0].getsockname()[1]
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
-        writer.write(b"get /status")
+        writer.write(f"get /status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\nbody".encode())
         await writer.drain()
-        answer = await asyncio.wait_for(reader.read(100), 5)
+        answer = b""
+        while not answer.endswith(b"BODY"):  # header block first, then the rest is piped
+            answer += await asyncio.wait_for(reader.read(100), 5)
         writer.close()
         for _ in range(100):  # the handler notices the closed connection and closes the device side
             if service.closed:
@@ -202,7 +204,9 @@ def test_forwarder_pipes_both_directions():
         await server.wait_closed()
         return answer, service.closed
 
-    assert asyncio.run(go()) == (b"GET /STATUS", True)
+    answer, closed = asyncio.run(go())
+    assert answer.startswith(b"GET /STATUS HTTP/1.1\r\nHOST: 127.0.0.1:") and answer.endswith(b"BODY")
+    assert closed
 
 
 def test_forwarder_closes_client_when_device_port_is_unreachable():
@@ -213,7 +217,9 @@ def test_forwarder_closes_client_when_device_port_is_unreachable():
         x = XCTestLauncher(UDID, None)
         x.provider = SimpleNamespace(create_service_connection=connect)
         server = await asyncio.start_server(x._handle, "127.0.0.1", 0)
-        reader, writer = await asyncio.open_connection("127.0.0.1", server.sockets[0].getsockname()[1])
+        port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writer.write(f"GET /status HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n".encode())
         data = await asyncio.wait_for(reader.read(100), 5)
         writer.close()
         server.close()
@@ -221,6 +227,40 @@ def test_forwarder_closes_client_when_device_port_is_unreachable():
         return data
 
     assert asyncio.run(go()) == b""
+
+
+@pytest.mark.parametrize(
+    "request_head",
+    [
+        b"GET /status HTTP/1.1\r\nHost: attacker.example:{port}\r\n\r\n",  # DNS rebinding
+        b"GET /status HTTP/1.1\r\nHost: 127.0.0.1:1\r\n\r\n",  # another port
+        b"GET /status HTTP/1.1\r\n\r\n",  # no Host at all
+        b"GET /status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nHost: evil\r\n\r\n",  # two Hosts
+    ],
+)
+def test_forwarder_refuses_requests_not_addressed_to_itself(request_head):
+    async def go():
+        reached = []
+
+        async def connect(port):
+            reached.append(port)
+            return EchoService()
+
+        x = XCTestLauncher(UDID, None)
+        x.provider = SimpleNamespace(create_service_connection=connect)
+        server = await asyncio.start_server(x._handle, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writer.write(request_head.replace(b"{port}", str(port).encode()))
+        await writer.drain()
+        data = await asyncio.wait_for(reader.read(200), 5)
+        writer.close()
+        server.close()
+        await server.wait_closed()
+        return data, reached
+
+    data, reached = asyncio.run(go())
+    assert data.startswith(b"HTTP/1.1 421") and reached == []
 
 
 # ---------------------------------------------------------------- start / stop

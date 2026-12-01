@@ -10,30 +10,44 @@ permissions:
   contents: read
 
 jobs:
-  pypi:
+  build:
+    # Builds and tests without any publishing rights; only the job below can talk to PyPI.
     runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write # PyPI trusted publishing
-      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # full history for the check that the tag is on main
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Check versions match the tag
+      - name: Check the tag is on main and matches the versions
+        env:
+          VERSION: ${{ github.ref_name }}
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          grep -q "__version__ = \"$tag\"" iphone_mcp/__init__.py
-          python3 -c "import json,sys; d=json.load(open('server.json')); sys.exit(0 if d['version']==d['packages'][0]['version']=='$tag' else 1)"
-      - run: uv sync
-      - run: uv run pytest -q
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          tag="${VERSION#v}"
+          grep -qF "__version__ = \"$tag\"" iphone_mcp/__init__.py
+          TAG="$tag" python3 -c "import json,os,sys; t=os.environ['TAG']; d=json.load(open('server.json')); sys.exit(0 if d['version']==d['packages'][0]['version']==t else 1)"
+      - run: uv sync --locked
+      - run: uv run --locked pytest -q
       - run: uv build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
           retention-days: 7
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # PyPI trusted publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   mcp-registry:
@@ -63,9 +77,11 @@ jobs:
             "$archive"
           tar xzf "$archive" mcp-publisher
       - name: Wait for PyPI to serve the new version
+        env:
+          VERSION: ${{ github.ref_name }}
         run: |
           for i in $(seq 1 30); do
-            curl -fs "https://pypi.org/pypi/iphone-mcp/${GITHUB_REF_NAME#v}/json" >/dev/null && exit 0
+            curl -fs "https://pypi.org/pypi/iphone-mcp/${VERSION#v}/json" >/dev/null && exit 0
             sleep 10
           done
           exit 1
@@ -92,9 +108,10 @@ jobs:
       - name: Create the release with the packages and their provenance
         run: |
           set -euo pipefail
-          jq -c . "$BUNDLE" > "dist/iphone-mcp-${GITHUB_REF_NAME#v}.intoto.jsonl"
+          jq -c . "$BUNDLE" > "dist/iphone-mcp-${VERSION#v}.intoto.jsonl"
           (cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes --title "$GITHUB_REF_NAME"
+          gh release create "$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes --title "$VERSION"
         env:
+          VERSION: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}

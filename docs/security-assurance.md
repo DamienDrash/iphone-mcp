@@ -37,6 +37,10 @@ described in [architecture.md](architecture.md); reporting a vulnerability: [SEC
   requests are sent to the model provider your client uses.
 - **Transport security in remote mode** comes from the tunnel or proxy in front (Tailscale, Cloudflare Tunnel,
   your HTTPS reverse proxy). iphone-mcp itself speaks plain HTTP on the loopback interface.
+- **WebDriverAgent speaks plain HTTP.** iphone-mcp reaches it through the encrypted Xcode or pymobiledevice3
+  tunnel or over the USB cable. The two routes that would send this HTTP unencrypted across the network
+  (usbmux Wi-Fi sync, last known Wi-Fi IP) are off unless you set `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`; a fixed
+  `IPHONE_MCP_WDA_URL` is used as you give it.
 
 ## Threat model
 
@@ -58,8 +62,8 @@ token and OAuth access tokens, the integrity of the released package.
 2. **Network ↔ remote gate.** Everything before the gate is untrusted. Requests are authenticated before they
    reach the MCP app; the only exceptions are `GET /healthz` (returns a fixed answer) and, with OAuth, the
    public protected-resource metadata.
-3. **iphone-mcp ↔ WebDriverAgent.** Over the Xcode tunnel, usbmux or the local network. WebDriverAgent's
-   answers are parsed as data (JSON, images) only.
+3. **iphone-mcp ↔ WebDriverAgent.** Over the encrypted Xcode or pymobiledevice3 tunnel or the USB cable;
+   unencrypted Wi-Fi routes only after opt-in. WebDriverAgent's answers are parsed as data (JSON, images) only.
 4. **iphone-mcp ↔ identity provider.** Keys and metadata are fetched over HTTPS only; redirects are not
    followed.
 5. **Admin ↔ user.** The policy file is trusted configuration; it is read once at start and checked strictly.
@@ -69,7 +73,7 @@ token and OAuth access tokens, the integrity of the released package.
 | Principle | How it is applied |
 |---|---|
 | Economy of mechanism | Small code base (about 3,300 lines of Python), one purpose per module, no plug-in system, few dependencies. |
-| Fail-safe defaults | Remote mode is off by default; when on, it binds to `127.0.0.1` and refuses requests without valid credentials. An invalid policy stops the server instead of being ignored. With `allowed_apps` but no `allowed_urls`, `iphone_open_url` is switched off. |
+| Fail-safe defaults | Remote mode is off by default; when on, it binds to `127.0.0.1` and refuses requests without valid credentials. An invalid policy stops the server instead of being ignored. With `allowed_apps` but no `allowed_urls`, `iphone_open_url` is switched off. Unencrypted Wi-Fi routes to WebDriverAgent are off unless explicitly allowed. |
 | Complete mediation | Every remote request passes the gate; every in-app gesture checks the foreground app against the policy at the time of the call. |
 | Open design | All code and the security reasoning are public; security relies on secrets (tokens, keys), not on obscurity. |
 | Separation of privilege | OAuth checks issuer, audience, expiry, signature and, optionally, scopes – all must pass. |
@@ -111,22 +115,28 @@ All inputs from outside are checked against what is allowed and rejected otherwi
 - Loopback binding by default; `--host 0.0.0.0` must be chosen explicitly and the documentation warns about it.
 - Python is memory-safe; there is no native code in iphone-mcp.
 - WebDriverAgent is stopped when the last iphone-mcp process exits, so it does not stay reachable.
-- WebDriverAgent sources are cloned from Appium's repository at a pinned, tested release tag over HTTPS.
+- WebDriverAgent sources are cloned from Appium's repository at a pinned, tested release tag over HTTPS, and the
+  checked-out commit must match the pinned commit. The prebuilt download (`setup --prebuilt`) must match the
+  pinned SHA-256; for any other release the user has to supply the expected checksum.
 - CI and release workflows: actions pinned by commit, minimal token permissions, no persisted credentials,
   audited with zizmor; releases only from protected `main`.
 
 ## Verification
 
-- 200+ automated tests with at least 80 % statement coverage (enforced in CI), run on macOS, Linux and Windows with Python 3.11–3.13 on every change, including tests
+- 200+ automated tests with at least 90 % coverage of statements and branches (enforced in CI), run on macOS, Linux and Windows with Python 3.11–3.13 on every change, including tests
   for authentication, rate limits, token checks and the policy.
 - Fuzzing: Hypothesis property tests in every test run, and coverage-guided Atheris fuzzing in CI.
 - Static analysis: CodeQL (Python and Actions), ruff, mypy, zizmor; OpenSSF Scorecard weekly.
 - Real-device `iphone-mcp selftest` before releases.
+- Security review of all code and workflows: [December 2026](security-review-2026-12.md) (findings, fixes and
+  accepted residual risks).
 
 ## Known limitations
 
-- The prebuilt WebDriverAgent download (`setup --prebuilt`, for Linux and Windows) is fetched over HTTPS from
-  Appium's GitHub releases at a pinned version, but its checksum is not verified yet.
 - Company sign-in (OAuth) and MDM-managed devices have not yet been tested by the maintainer against a real
   Entra ID or Okta tenant or a real MDM; the token checks are covered by automated tests.
-- No independent security review has been done yet.
+- The [security review of December 2026](security-review-2026-12.md) was done by the maintainer with an AI
+  assistant, not by an independent party. No independent security review has been done yet.
+- The usbmux port forward (pymobiledevice3) cannot check the `Host` header, so a web page in a local browser
+  could in principle reach WebDriverAgent through it by DNS rebinding while it runs; the random port makes
+  this hard. Details in the review.

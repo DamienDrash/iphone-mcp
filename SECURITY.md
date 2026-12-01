@@ -48,6 +48,11 @@ You will get a first answer within 3 working days (see [GOVERNANCE.md](GOVERNANC
 
 Please give us a chance to release the fix before you publish details; we will agree on a date with you.
 
+## Security reviews
+
+- [December 2026](docs/security-review-2026-12.md): full code and workflow review by the maintainer with an
+  AI assistant (not independent). Nine findings, all fixed; residual risks are listed there.
+
 ## Verifying releases
 
 Releases are built from `main` by GitHub Actions and published with PyPI Trusted Publishing – no personal

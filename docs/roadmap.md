@@ -12,7 +12,6 @@ and offers to help are welcome as [issues](https://github.com/DamienDrash/iphone
   shows up.
 - Confirm iOS 17 and 18, Linux and Windows hosts, and Wi-Fi without a Mac (RemotePairing) through
   compatibility reports, and document the results in the README's *Tested on* table.
-- Verify the checksum of the prebuilt WebDriverAgent download (`setup --prebuilt`).
 - Follow new iOS, Xcode, WebDriverAgent and MCP SDK releases; raise dependency upper bounds after testing.
 
 **Teams and companies**
@@ -25,7 +24,8 @@ and offers to help are welcome as [issues](https://github.com/DamienDrash/iphone
 **Project health**
 
 - Reach the OpenSSF Best Practices *silver* level and keep the Scorecard checks green.
-- Keep automated test coverage at 80 % of statements or more (CI enforces it; 94 % in December 2026).
+- Keep automated test coverage at 90 % or more of statements and branches (CI enforces it; 93 % in December
+  2026).
 - Grow from one to several maintainers, including people from companies that use iphone-mcp
   ([GOVERNANCE.md](../GOVERNANCE.md#becoming-a-maintainer)).
 

@@ -116,3 +116,31 @@ def test_server_refuses_launching_other_apps(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "POLICY", policy.load(ALL, write(tmp_path, 'allowed_apps = ["com.example.app"]')))
     result = asyncio.run(server.iphone_launch_app("com.apple.MobileSMS"))
     assert result.startswith("Error:") and "only allows these apps" in result
+
+
+def test_url_prefix_without_path_ends_at_the_host(tmp_path):
+    # Regression (security review): "https://staging.example.com" also matched look-alike hosts.
+    p = policy.parse({"allowed_urls": ["https://staging.example.com", "myapp://"]}, tmp_path / "p.toml")
+    for url in ("https://staging.example.com", "https://staging.example.com/login", "myapp://open"):
+        p.check_url(url)
+    for url in ("https://staging.example.com.evil.net/", "https://staging.example.com@evil.net", "otherapp://"):
+        with pytest.raises(policy.PolicyDenied):
+            p.check_url(url)
+
+
+def test_system_panels_are_off_with_an_app_allow_list(tmp_path):
+    policy.parse({}, tmp_path / "p.toml").check_system_panel()  # no allow-list: allowed
+    with pytest.raises(policy.PolicyDenied, match="system panels are off"):
+        policy.parse({"allowed_apps": ["com.example.app"]}, tmp_path / "p.toml").check_system_panel()
+
+
+def test_server_refuses_system_panels_inside_an_allowed_app(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "POLICY", policy.load(ALL, write(tmp_path, 'allowed_apps = ["com.example.app"]')))
+    wda = FakeWDA("com.example.app")
+
+    async def fake_wda():
+        return wda
+
+    monkeypatch.setattr(server, "_wda", fake_wda)
+    result = asyncio.run(server.iphone_swipe(system="control_center"))
+    assert result.startswith("Error:") and "system panels are off" in result

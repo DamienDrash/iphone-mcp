@@ -27,7 +27,8 @@ Optional features for teams and companies – nothing changes for personal use. 
 - Property-based fuzz tests (Hypothesis) for everything that reads outside input; CI audits the workflows with
   zizmor.
 - Test coverage raised from 56 % to 94 % of statements (setup, launching WebDriverAgent, the connection,
-  the CLI and selftest are now tested against simulated devices); CI fails below 80 %.
+  the CLI and selftest are now tested against simulated devices); CI fails below 90 % of statements and
+  branches.
 - Coverage-guided fuzzing with [Atheris](https://github.com/google/atheris) (`fuzz/fuzz_inputs.py`) runs in
   CI on every change.
 - Documentation: [architecture](docs/architecture.md), [security requirements and assurance
@@ -39,14 +40,41 @@ Optional features for teams and companies – nothing changes for personal use. 
 
 ### Changed
 
+- **Unencrypted Wi-Fi routes are now opt-in.** Reaching WebDriverAgent through usbmux over Wi-Fi sync or the
+  iPhone's last known Wi-Fi IP sends plain HTTP across the network; both are off unless
+  `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`. The encrypted Xcode and pymobiledevice3 tunnels (cable and Wi-Fi) work as
+  before. If only a plain route is available, the error message says how to allow it.
+- `iphone-mcp setup` verifies WebDriverAgent: the cloned source must be the pinned commit, and the prebuilt
+  download must match the pinned SHA-256. For another `IPHONE_MCP_WDA_REF`, `setup --prebuilt` needs
+  `IPHONE_MCP_WDA_SHA256`, and a source build needs `IPHONE_MCP_WDA_COMMIT`; an existing checkout is
+  rebuilt only if it is still the expected commit.
+- **Remote mode behind a tunnel:** the Tailscale/Cloudflare client headers are only trusted when you name
+  the tunnel with `IPHONE_MCP_TRUSTED_PROXY=tailscale|cloudflare` and the request comes from this computer.
+  Before, any client could set them to dodge the rate limit and sign-in lockout.
+- With `allowed_apps` set, `iphone_swipe(system=…)` (Control Center, notifications) is refused.
+- `allowed_urls` entries without a path end at the host: `https://staging.example.com` no longer also allows
+  `https://staging.example.com.evil.net`.
+- Release workflow: build and tests run in a job without publishing rights, from the lock file, and only for
+  tags on `main`; only the publish job can talk to PyPI.
+
 - The remote audit log `remote.log` is now JSON lines (one object per event) and rotated by size
   (`IPHONE_MCP_AUDIT_MAX_MB`, `IPHONE_MCP_AUDIT_BACKUPS`). Tools that parse the old text lines need updating.
-- `pyjwt[crypto]` is now a direct dependency (it was already installed through `mcp`).
+- `pyjwt[crypto]` is now a direct dependency (it was already installed through `mcp`), at least 2.15.
+- Locked `av` 18.1.1 (18.1.0 was yanked for memory corruption).
 
 ### Fixed
 
 - Remote mode: a request body with extremely deeply nested JSON no longer ends the request with an unhandled
   `RecursionError` while the audit log reads the tool names (found while adding fuzzing).
+- Fixes from the [security review](docs/security-review-2026-12.md):
+  - Remote mode: if the audit log cannot be written, tool calls are refused (503) instead of running
+    unlogged; bodies over the limit are logged as rejected; a batch of many tool calls is logged as one line;
+    unknown tool names are logged as `?`; the rate limiter no longer grows without bound under a flood of
+    addresses; WebSocket requests are refused; OAuth clients are rate-limited per `iss|sub`.
+  - The local WebDriverAgent forwarder answers only requests whose `Host` is this computer (stops DNS
+    rebinding from a web page) and listens on a random port.
+  - `iphone_stop_agent` only stops a saved process ID if it is still `xcodebuild` (PIDs get reused).
+  - The OAuth issuer, public URL and key-set URL must be HTTPS (plain HTTP only to this computer).
 
 ## 1.1.1 – 2026-11-26 · project housekeeping
 

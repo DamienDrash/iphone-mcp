@@ -61,7 +61,8 @@ def test_policy_toml_text_only_raises_policy_error(tmp_path_factory, text):
 @given(st.text(max_size=200), st.lists(st.text(min_size=1, max_size=20), max_size=4))
 def test_url_check_is_a_prefix_check(url, prefixes):
     p = policy.Policy(source=Path("p"), allowed_urls=tuple(prefixes))
-    allowed = not prefixes or any(url.startswith(x) for x in prefixes)
+    target = policy._with_root_path(url.strip())
+    allowed = not prefixes or any(target.startswith(x) for x in prefixes)
     try:
         p.check_url(url)
         assert allowed
