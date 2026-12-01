@@ -4,9 +4,10 @@
 
 Order of attempts:
 1. IPHONE_MCP_WDA_URL (fixed address, works on any OS)
-2. Xcode's CoreDevice tunnel (macOS; same address over cable *and* Wi-Fi)
-3. usbmux port forwarding (USB, or Wi-Fi sync)
-4. Last known Wi-Fi IP of the iPhone
+2. Xcode's CoreDevice tunnel (macOS; same address over cable *and* Wi-Fi; encrypted)
+3. usbmux port forwarding over USB
+4. Only with IPHONE_MCP_ALLOW_PLAIN_WIFI=1: usbmux over Wi-Fi sync and the iPhone's last known Wi-Fi IP.
+   Both talk plain, unencrypted HTTP to WebDriverAgent across the local network, so they are off by default.
 """
 
 from __future__ import annotations
@@ -35,6 +36,11 @@ STALE_AFTER = 60  # seconds an xcodebuild started by another process may take be
 NOT_CONNECTED = (
     "No connection to WebDriverAgent on the iPhone. Call iphone_start_agent first "
     "(iPhone on USB or on the same Wi-Fi as this computer, unlocked)."
+)
+PLAIN_WIFI_ENV = "IPHONE_MCP_ALLOW_PLAIN_WIFI"
+PLAIN_WIFI_HINT = (
+    " An unencrypted Wi-Fi route to this iPhone is known but switched off; set "
+    f"{PLAIN_WIFI_ENV}=1 to allow it on a network you trust."
 )
 
 
@@ -126,6 +132,8 @@ class Connection:
         self._xct: XCTestLauncher | None = None  # set when WebDriverAgent was started without Xcode
         self.keep_awake = os.environ.get("IPHONE_MCP_KEEP_AWAKE", "1").lower() not in ("0", "false", "no", "off")
         self.auto_recover = os.environ.get("IPHONE_MCP_AUTO_RECOVER", "1").lower() not in ("0", "false", "no", "off")
+        # Plain HTTP to WebDriverAgent across the network (usbmux Wi-Fi sync, last known IP): opt-in only.
+        self.allow_plain_wifi = os.environ.get(PLAIN_WIFI_ENV, "0").lower() in ("1", "true", "yes", "on")
         self._keep_awake_task: asyncio.Task | None = None
 
     # ---------- discovery ----------
@@ -143,7 +151,7 @@ class Connection:
         from pymobiledevice3.tcp_forwarder import UsbmuxTcpForwarder
 
         await self._stop_forward()
-        port = _free_port(WDA_PORT)
+        port = _free_port(0)  # a random local port: WebDriverAgent has no authentication
         ready = asyncio.Event()
         self._forwarder = UsbmuxTcpForwarder(
             serial, WDA_PORT, port, listening_event=ready, usbmux_connection_type=connection_type
@@ -237,24 +245,30 @@ class Connection:
                 if allowed and (c := await self._try(url, f"{kind} (Xcode tunnel)")):
                     return c
 
+            skipped_plain = False
             if self.mode in ("auto", "usb"):
                 for dev in await self.usbmux_devices():
+                    if dev.connection_type != "USB" and not self.allow_plain_wifi:
+                        skipped_plain = True
+                        continue
                     try:
                         port = await self._start_forward(dev.serial, dev.connection_type)
                     except Exception:
                         continue
-                    label = "USB (usbmux)" if dev.connection_type == "USB" else "Wi-Fi (usbmux)"
+                    label = "USB (usbmux)" if dev.connection_type == "USB" else "Wi-Fi (usbmux, unencrypted)"
                     if c := await self._try(f"http://127.0.0.1:{port}", label):
                         return c
                     await self._stop_forward()
 
             if self.mode in ("auto", "wifi"):
                 ip = paths.device_state(self.udid).get("last_ip")
-                if ip:
-                    if c := await self._try(f"http://{url_host(ip)}:{WDA_PORT}", f"Wi-Fi ({ip})"):
+                if ip and not self.allow_plain_wifi:
+                    skipped_plain = True
+                elif ip:
+                    if c := await self._try(f"http://{url_host(ip)}:{WDA_PORT}", f"Wi-Fi ({ip}, unencrypted)"):
                         return c
 
-            raise WDAConnectionError(NOT_CONNECTED)
+            raise WDAConnectionError(NOT_CONNECTED + (PLAIN_WIFI_HINT if skipped_plain else ""))
 
     async def recover(self) -> str:
         """(Re)start WebDriverAgent after it became unreachable. Raises WDAError with the reason if it can't."""
@@ -270,9 +284,13 @@ class Connection:
     def wda_running_pid(self) -> int | None:
         if self._proc is not None:
             return self._proc.pid if self._proc.poll() is None else None
-        # Only this iPhone's xcodebuild: a server for another iPhone must never wait for or replace it.
+        # Only this iPhone's xcodebuild: a server for another iPhone must never wait for or replace it. The
+        # PID comes from the state file, so it must still be an xcodebuild – never signal a reused number.
         pid = paths.device_state(self.udid).get("wda_pid")
-        return pid if pid and paths.pid_alive(pid) else None
+        if not pid or not paths.pid_alive(pid):
+            return None
+        name = paths.process_name(pid)  # None on Windows, where xcodebuild does not exist anyway
+        return pid if name == "xcodebuild" or (name is None and os.name == "nt") else None
 
     async def start_wda(self, timeout: float = 150) -> str:
         try:
@@ -392,16 +410,14 @@ class Connection:
                 return "WebDriverAgent stopped."
         if not pid:
             return "WebDriverAgent was not running (not started by iphone-mcp)."
+        killpg = getattr(os, "killpg", None)  # not on Windows
         try:
-            killpg = getattr(os, "killpg", None)  # not on Windows
-            if killpg is None:
-                raise OSError
-            killpg(pid, signal.SIGTERM)
-        except OSError:
-            try:
+            if killpg is not None:
+                killpg(pid, signal.SIGTERM)  # xcodebuild runs in its own session: stop it with its children
+            else:
                 os.kill(pid, signal.SIGTERM)
-            except OSError:
-                pass
+        except OSError:
+            pass
         if self._proc is not None:
             try:
                 self._proc.wait(5)

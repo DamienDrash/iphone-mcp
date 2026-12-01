@@ -32,7 +32,7 @@ allowed_urls = ["myapp://", "https://staging.example.com/"]    # prefixes iphone
 | Key | Effect |
 |---|---|
 | `read_only` | Removes every tool that changes something on the screen. The agent can still start WebDriverAgent and look. |
-| `allowed_apps` | `iphone_launch_app` / `iphone_close_app` only accept these bundle IDs. Taps, swipes, scrolling, pinching and typing only work while one of them is in front (not on the home screen or in another app). |
+| `allowed_apps` | `iphone_launch_app` / `iphone_close_app` only accept these bundle IDs. Taps, swipes, scrolling, pinching and typing only work while one of them is in front (not on the home screen or in another app). System panels (`iphone_swipe(system=…)`: Control Center, notifications) are off. Looking (screenshots, UI tree, app list) is not limited – use `deny_tools` for that. |
 | `deny_tools` | These tools disappear from the server; the agent never sees them. Unknown names are an error. |
 | `allowed_urls` | `iphone_open_url` only opens URLs that start with one of these prefixes. With `allowed_apps` but without `allowed_urls`, `iphone_open_url` is switched off, because a link can open any app. |
 
@@ -120,7 +120,15 @@ with your usual log forwarder (Splunk Universal Forwarder, Elastic Agent, Fluent
 | `IPHONE_MCP_RATE_LIMIT` | `300` | Requests per minute per person (OAuth) or client address; `0` turns it off |
 
 After 10 failed sign-ins within a minute from one address, that address gets HTTP 429 for the rest of the
-minute – before the token is even checked, so guessing the shared token is not practical.
+minute – before the token is even checked, so guessing the shared token is not practical. Behind Tailscale
+Serve or Cloudflare Tunnel every request comes from 127.0.0.1; set `IPHONE_MCP_TRUSTED_PROXY=tailscale` or
+`cloudflare` so the real client address from that tunnel is used. Only that one header is trusted, and only
+from 127.0.0.1 – other forwarding headers can be forged by the client and are ignored.
+
+The audit log fails closed: if it cannot be written, tool calls are refused (HTTP 503). Requests over 4 MB are
+refused (HTTP 413). Tool names that the server does not know are logged as `?`, and a batch of more than 20
+calls as one `(batch)` line with a count, so a client cannot flood the log. With company sign-in the rate limit
+is counted per issuer and subject (`sub`), so a changed display name does not reset it.
 
 **Health check** – `GET /healthz` answers `{"status": "ok"}` without sign-in and without revealing anything
 about the phone, for load balancers and uptime monitors.
@@ -167,7 +175,7 @@ What goes where when an agent controls the phone:
 |---|---|
 | Screenshots, UI tree (screen text) | iphone-mcp → **your MCP client → your AI model provider**. Treat the phone's screen as shared with that provider: use test accounts and test data, and your provider's enterprise / zero-retention terms where needed. |
 | Taps, typed text, URLs | MCP client → iphone-mcp → WebDriverAgent on the iPhone. Not stored by iphone-mcp; the remote audit log has tool names only. |
-| WebDriverAgent traffic | Between the computer and the iPhone only (cable, Xcode tunnel or local Wi-Fi). Port 8100 has no authentication – never expose it. |
+| WebDriverAgent traffic | Between the computer and the iPhone only: cable, or the encrypted Xcode / pymobiledevice3 tunnel. Unencrypted Wi-Fi routes are off unless `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`. Port 8100 has no authentication – never expose it. |
 | Telemetry | None. iphone-mcp sends nothing to the maintainer or any third party. |
 
 Main risks and the controls for them:

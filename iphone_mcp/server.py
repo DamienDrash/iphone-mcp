@@ -567,6 +567,8 @@ async def iphone_swipe(
         w = await _wda()
         await _guard("iphone_swipe", w)
         if system:
+            if POLICY is not None:
+                POLICY.check_system_panel()
             sx1, sy1, sx2, sy2, ms, hold = system_swipe(system, await w.window_size())
             # iOS sometimes ignores the edge swipe (often right after a panel was closed), so Control
             # Center, which has a language-independent identifier, is checked and the swipe repeated.

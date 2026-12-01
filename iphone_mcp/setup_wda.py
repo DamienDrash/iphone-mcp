@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import os
 import plistlib
 import re
@@ -21,6 +22,21 @@ from .connection import coredevice_devices
 
 WDA_REPO = "https://github.com/appium/WebDriverAgent.git"
 WDA_REF = os.environ.get("IPHONE_MCP_WDA_REF", "v16.15.3")  # pinned, tested release
+# What the pinned release must be, so a moved tag or a swapped download is noticed (appium/WebDriverAgent).
+KNOWN_COMMITS = {"v16.15.3": "02cb92f0e93c8b021443bcbb8eeb80932c113220"}
+PREBUILT_SHA256 = {"v16.15.3": "2176793538d902f6b1e61291e9997f68d306541f222ea715d256a7c6ce9d4fc5"}
+SHA256_ENV = "IPHONE_MCP_WDA_SHA256"  # expected SHA-256 of the prebuilt download for another IPHONE_MCP_WDA_REF
+COMMIT_ENV = "IPHONE_MCP_WDA_COMMIT"  # expected commit of the source for another IPHONE_MCP_WDA_REF
+
+
+def expected_commit() -> str:
+    commit = (os.environ.get(COMMIT_ENV) or KNOWN_COMMITS.get(WDA_REF, "")).strip().lower()
+    if not commit:
+        raise SetupError(
+            f"No known commit for WebDriverAgent {WDA_REF}. Check the release on GitHub and set {COMMIT_ENV} "
+            "to the full commit hash of that tag."
+        )
+    return commit
 
 
 SPONSOR_LINE = "\n💖 iphone-mcp is free. If it helps you, consider sponsoring: https://github.com/sponsors/DamienDrash"
@@ -78,10 +94,14 @@ def pick_device(udid: str | None) -> dict:
     return reachable[0]
 
 
+def _head() -> str:
+    return _run(["git", "-C", str(paths.WDA_SRC), "rev-parse", "HEAD"]).stdout.strip().lower()
+
+
 def ensure_source() -> None:
+    expected = expected_commit()
     if (paths.WDA_SRC / "WebDriverAgent.xcodeproj").exists():
-        current = _run(["git", "-C", str(paths.WDA_SRC), "describe", "--tags", "--exact-match"]).stdout.strip()
-        if current == WDA_REF:
+        if _head() == expected:
             return
         shutil.rmtree(paths.WDA_SRC)
     print(f"→ Downloading WebDriverAgent {WDA_REF} …")
@@ -89,6 +109,12 @@ def ensure_source() -> None:
     r = _run(["git", "clone", "--depth", "1", "--branch", WDA_REF, WDA_REPO, str(paths.WDA_SRC)])
     if r.returncode:
         raise SetupError(f"git clone failed:\n{r.stderr}")
+    if (commit := _head()) != expected:
+        shutil.rmtree(paths.WDA_SRC, ignore_errors=True)
+        raise SetupError(
+            f"WebDriverAgent {WDA_REF} is commit {commit or '?'}, expected {expected}. "
+            "The tag was moved or the download was changed; nothing was built."
+        )
 
 
 def build(udid: str, team: str, bundle_id: str) -> None:
@@ -153,6 +179,7 @@ def download_prebuilt() -> Path:
             urllib.request.urlretrieve(url, zpath)
         except OSError as e:
             raise SetupError(f"Download failed ({url}): {e}") from None
+        verify_sha256(zpath)
         # The zip holds "WebDriverAgentRunner-Runner.app/…"; an .ipa needs "Payload/<name>.app/…"
         with zipfile.ZipFile(zpath) as src, zipfile.ZipFile(UNSIGNED_IPA, "w", zipfile.ZIP_DEFLATED) as ipa:
             for item in src.infolist():
@@ -162,6 +189,19 @@ def download_prebuilt() -> Path:
                 target.external_attr = item.external_attr  # keep the executable bit
                 ipa.writestr(target, src.read(item), zipfile.ZIP_DEFLATED)
     return UNSIGNED_IPA
+
+
+def verify_sha256(file: Path) -> None:
+    """The prebuilt download must match the known checksum of the pinned release (or IPHONE_MCP_WDA_SHA256)."""
+    expected = (os.environ.get(SHA256_ENV) or PREBUILT_SHA256.get(WDA_REF, "")).strip().lower()
+    actual = hashlib.sha256(file.read_bytes()).hexdigest()
+    if not expected:
+        raise SetupError(
+            f"No known checksum for WebDriverAgent {WDA_REF}. Check the release on GitHub and set "
+            f"{SHA256_ENV} to the SHA-256 of WebDriverAgentRunner-Runner.zip (this download: {actual})."
+        )
+    if actual != expected:
+        raise SetupError(f"Checksum mismatch for WebDriverAgent {WDA_REF}: got {actual}, expected {expected}.")
 
 
 def ipa_bundle_id(ipa: Path) -> str:

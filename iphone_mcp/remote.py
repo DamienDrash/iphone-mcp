@@ -35,9 +35,15 @@ TOKEN_ENV = "IPHONE_MCP_TOKEN"
 TOKEN_FILE = paths.CONFIG_DIR / "http-token"
 AUDIT_LOG = paths.LOG_DIR / "remote.log"
 MIN_TOKEN_LENGTH = 16
-MAX_BODY = 4 * 1024 * 1024  # a tools/call request is tiny; anything bigger is not read for the audit log
+MAX_BODY = 4 * 1024 * 1024  # a tools/call request is tiny; bigger requests are refused (413), never passed on unlogged
 HEALTH_PATH = "/healthz"
-TUNNEL_HEADERS = (b"tailscale-user-login", b"cf-connecting-ip")
+# The header a tunnel in front sets with the real client, trusted only when chosen and only from loopback:
+# Tailscale Serve and Cloudflare Tunnel pass on headers the client sends itself, so the other one is forgeable.
+TRUSTED_PROXY_ENV = "IPHONE_MCP_TRUSTED_PROXY"
+PROXY_HEADERS = {"tailscale": b"tailscale-user-login", "cloudflare": b"cf-connecting-ip"}
+MAX_TOOL_NAME = 64  # longer names are cut in the audit log
+MAX_LOGGED_CALLS = 20  # per request; a bigger JSON-RPC batch is logged as one summary line
+MAX_KEYS = 10_000  # rate-limit keys kept in memory; beyond that new keys share one bucket
 RATE_LIMIT_ENV = "IPHONE_MCP_RATE_LIMIT"  # requests per minute and person (OAuth) or client address
 DEFAULT_RATE_LIMIT = 300
 MAX_FAILED_LOGINS_PER_MINUTE = 10  # per address, against guessing the token
@@ -89,13 +95,22 @@ def _header(scope: Scope, name: bytes) -> str:
     return ""
 
 
-def client_address(scope: Scope) -> str:
-    """The peer address, plus what a tunnel in front says about the real client (only logged, never trusted)."""
-    peer = (scope.get("client") or ("?", 0))[0]
-    for name in (b"tailscale-user-login", b"cf-connecting-ip", b"x-forwarded-for"):
-        if value := _header(scope, name):
-            return f"{peer} ({name.decode()}: {value.split(',')[0].strip()})"
-    return str(peer)
+def proxy_header(name: str | None = None) -> bytes | None:
+    """The trusted tunnel header from IPHONE_MCP_TRUSTED_PROXY (tailscale, cloudflare or none)."""
+    name = (name if name is not None else os.environ.get(TRUSTED_PROXY_ENV, "none")).strip().lower()
+    if name in ("", "none", "off", "0"):
+        return None
+    if name not in PROXY_HEADERS:
+        raise ValueError(f"{TRUSTED_PROXY_ENV} must be one of {', '.join(PROXY_HEADERS)} or none, got {name!r}")
+    return PROXY_HEADERS[name]
+
+
+def client_address(scope: Scope, trusted: bytes | None = None) -> str:
+    """The peer address, plus the real client the trusted tunnel reports (only for loopback peers)."""
+    peer = str((scope.get("client") or ("?", 0))[0])
+    if trusted and is_loopback(peer) and (value := _header(scope, trusted).split(",")[0].strip()):
+        return f"{peer} ({trusted.decode()}: {value[:200]})"
+    return peer
 
 
 def tool_calls(body: bytes) -> list[str]:
@@ -118,17 +133,19 @@ class AuditLog:
     """One JSON object per line (time, event, tool, user, client – never arguments, so no typed text and no
     screenshots), rotated by size so it can be shipped to a SIEM without filling the disk."""
 
-    def __init__(self, file: Path) -> None:
+    def __init__(self, file: Path, trusted: bytes | None = None) -> None:
         self.file = file
+        self.trusted = trusted
         self.max_bytes = max(1, _int_env(AUDIT_MAX_MB_ENV, 10)) * 1024 * 1024
         self.backups = max(1, _int_env(AUDIT_BACKUPS_ENV, 5))
 
-    def write(self, event: str, scope: Scope, **fields: Any) -> None:
+    def write(self, event: str, scope: Scope, **fields: Any) -> bool:
+        """Append one record; False if it could not be written."""
         record = {
             "ts": datetime.now().astimezone().isoformat(timespec="milliseconds"),
             "event": event,
             **{k: v for k, v in fields.items() if v is not None},
-            "client": client_address(scope),
+            "client": client_address(scope, self.trusted),
             "path": scope.get("path"),
         }
         line = json.dumps(record, ensure_ascii=False) + "\n"
@@ -140,7 +157,8 @@ class AuditLog:
             with os.fdopen(fd, "a", encoding="utf-8") as f:
                 f.write(line)
         except OSError:
-            pass
+            return False
+        return True
 
     def _rotate(self) -> None:
         for i in range(self.backups - 1, 0, -1):
@@ -157,25 +175,31 @@ class RateLimiter:
         self.per_minute = per_minute
         self.hits: dict[str, deque[float]] = {}
 
-    def _window(self, key: str, now: float) -> deque[float]:
-        window = self.hits.setdefault(key, deque())
+    @staticmethod
+    def _trim(window: deque[float], now: float) -> deque[float]:
         while window and window[0] <= now - 60:
             window.popleft()
         return window
 
     def full(self, key: str) -> bool:
-        return self.per_minute > 0 and len(self._window(key, time.monotonic())) >= self.per_minute
+        """Only looks: never creates an entry, so checking cannot fill the memory."""
+        if self.per_minute <= 0:
+            return False
+        window = self.hits.get(key) if key in self.hits or len(self.hits) < MAX_KEYS else self.hits.get("*")
+        return window is not None and len(self._trim(window, time.monotonic())) >= self.per_minute
 
     def allow(self, key: str) -> bool:
         if self.per_minute <= 0:
             return True
         now = time.monotonic()
-        window = self._window(key, now)
+        if key not in self.hits and len(self.hits) >= MAX_KEYS:
+            self.hits = {k: v for k, v in self.hits.items() if self._trim(v, now)}  # forget idle keys
+            if len(self.hits) >= MAX_KEYS:
+                key = "*"  # too many distinct clients: the newcomers share one bucket
+        window = self._trim(self.hits.setdefault(key, deque()), now)
         if len(window) >= self.per_minute:
             return False
         window.append(now)
-        if len(self.hits) > 10_000:  # forget idle keys
-            self.hits = {k: v for k, v in self.hits.items() if v and v[-1] > now - 60}
         return True
 
 
@@ -198,6 +222,8 @@ class Gate:
         token: str | None = None,
         verifier: TokenVerifier | None = None,
         oauth: OAuthConfig | None = None,
+        known_tools: set[str] | None = None,
+        trusted_proxy: bytes | None = None,
     ) -> None:
         if (token is None) == (verifier is None):
             raise ValueError("give either a token or an OAuth verifier")
@@ -205,29 +231,44 @@ class Gate:
         self.token = token.encode() if token else None
         self.verifier = verifier
         self.oauth = oauth
-        self.audit_log = AuditLog(log_file)
+        self.known_tools = known_tools
+        self.trusted = trusted_proxy
+        self.audit_log = AuditLog(log_file, trusted_proxy)
         self.limit = RateLimiter(_int_env(RATE_LIMIT_ENV, DEFAULT_RATE_LIMIT))
         self.failures = RateLimiter(MAX_FAILED_LOGINS_PER_MINUTE)
 
-    def audit(self, event: str, scope: Scope, **fields: Any) -> None:
-        self.audit_log.write(event, scope, **fields)
+    def audit(self, event: str, scope: Scope, **fields: Any) -> bool:
+        return self.audit_log.write(event, scope, **fields)
 
-    async def identify(self, scope: Scope) -> tuple[str | None, str]:
-        """(who, error): the signed-in person or token holder, or None with the reason."""
+    def client_key(self, scope: Scope) -> str:
+        """Key for the failed sign-in block: the peer, and behind the trusted tunnel the client it reports.
+        Behind a tunnel every request comes from 127.0.0.1, so without it one stranger's guesses would lock
+        everyone out; a header from any other source can be forged and is ignored."""
+        peer = str((scope.get("client") or ("?", 0))[0])
+        if self.trusted and is_loopback(peer) and (value := _header(scope, self.trusted).strip()):
+            return f"{peer}|{value[:200]}"
+        return peer
+
+    async def identify(self, scope: Scope) -> tuple[str | None, str, str]:
+        """(who, error, key): the signed-in person or token holder (None with the reason) and the stable key
+        for the rate limit (issuer and subject with OAuth – display names can change)."""
         scheme, _, given = _header(scope, b"authorization").partition(" ")
         given = given.strip()
         if scheme.lower() != "bearer" or not given:
-            return None, "missing bearer token"
+            return None, "missing bearer token", ""
         if self.token is not None:
-            return ("token", "") if hmac.compare_digest(given.encode(), self.token) else (None, "wrong token")
+            ok = hmac.compare_digest(given.encode(), self.token)
+            return ("token", "", "") if ok else (None, "wrong token", "")
         assert self.verifier is not None
         access = await self.verifier.verify_token(given)
         if access is None:
-            return None, "invalid or expired token"
+            return None, "invalid or expired token", ""
         missing = [s for s in (self.oauth.scopes if self.oauth else ()) if s not in access.scopes]
         if missing:
-            return None, f"missing scope {' '.join(missing)}"
-        return str((access.claims or {}).get("name") or access.subject or access.client_id), ""
+            return None, f"missing scope {' '.join(missing)}", ""
+        claims = access.claims or {}
+        who = str(claims.get("name") or access.subject or access.client_id)
+        return who, "", f"{claims.get('iss')}|{access.subject or access.client_id}"
 
     async def respond(
         self, send: Send, status: int, payload: dict, headers: tuple[tuple[bytes, bytes], ...] = ()
@@ -256,15 +297,13 @@ class Gate:
         return ((b"www-authenticate", value.encode()),)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":  # lifespan: starts the session manager
+        if scope["type"] == "lifespan":  # starts the session manager
             await self.app(scope, receive, send)
             return
+        if scope["type"] != "http":  # e.g. WebSocket: nothing here speaks it, so nothing gets through
+            return
         path = scope.get("path", "")
-        peer = str((scope.get("client") or ("?", 0))[0])
-        # Behind Tailscale Serve or Cloudflare Tunnel every request comes from 127.0.0.1, so the address the
-        # tunnel reports is part of the key; otherwise one stranger's guesses would lock everyone out. Only
-        # headers the tunnel sets itself are used – X-Forwarded-For can be sent by anyone.
-        peer = "|".join([peer, *(v for n in TUNNEL_HEADERS if (v := _header(scope, n)))])
+        peer = self.client_key(scope)
         if path == HEALTH_PATH and scope.get("method") in ("GET", "HEAD"):
             await self.respond(send, 200, {"status": "ok"})
             return
@@ -275,13 +314,13 @@ class Gate:
             self.audit("blocked", scope, reason="too many failed sign-ins")
             await self.respond(send, 429, {"error": "too_many_requests"}, ((b"retry-after", b"60"),))
             return
-        who, error = await self.identify(scope)
+        who, error, user_key = await self.identify(scope)
         if who is None:
             self.failures.allow(f"fail:{peer}")
             self.audit("rejected", scope, reason=error)
             await self.respond(send, 401, {"error": "unauthorized", "detail": error}, self.challenge(error))
             return
-        if not self.limit.allow(f"user:{who}" if self.oauth else f"peer:{peer}"):
+        if not self.limit.allow(f"user:{user_key}" if self.oauth else f"peer:{peer}"):
             self.audit("rate_limited", scope, user=who)
             await self.respond(send, 429, {"error": "too_many_requests"}, ((b"retry-after", b"60"),))
             return
@@ -289,31 +328,48 @@ class Gate:
             await self.app(scope, receive, send)
             return
 
-        # Read the request to log tool calls, then hand the same bytes to the MCP app.
+        # Read the whole request to log its tool calls, then hand the same bytes to the MCP app. A request
+        # too big to read is refused, so no tool call gets past the audit log.
         chunks: list[bytes] = []
         size = 0
         more = True
         while more:
             message = await receive()
             if message["type"] != "http.request":
-                break
+                return  # client went away
             chunks.append(message.get("body", b""))
             size += len(chunks[-1])
-            more = message.get("more_body", False) and size <= MAX_BODY
+            more = message.get("more_body", False)
+            if size > MAX_BODY:
+                self.audit("rejected", scope, reason="request too large", user=who if self.oauth else None)
+                await self.respond(send, 413, {"error": "request_too_large"})
+                return
         body = b"".join(chunks)
-        if not more:
-            for name in tool_calls(body):
-                self.audit("tool_call", scope, tool=name, user=who if self.oauth else None)
+        if not self.log_tool_calls(scope, body, who if self.oauth else None):
+            await self.respond(send, 503, {"error": "audit_log_unavailable"})
+            return
         replayed = False
 
         async def replay() -> Message:
             nonlocal replayed
             if not replayed:
                 replayed = True
-                return {"type": "http.request", "body": body, "more_body": more}
+                return {"type": "http.request", "body": body, "more_body": False}
             return await receive()
 
         await self.app(scope, replay, send)
+
+    def _tool_name(self, name: str) -> str:
+        if self.known_tools is not None:
+            return name if name in self.known_tools else "?"  # unknown names are refused by the server anyway
+        return name[:MAX_TOOL_NAME]
+
+    def log_tool_calls(self, scope: Scope, body: bytes, user: str | None) -> bool:
+        """Audit the tool calls in a request (fail closed: False if the log cannot be written)."""
+        names = [self._tool_name(n) for n in tool_calls(body)]
+        if len(names) > MAX_LOGGED_CALLS:
+            return self.audit("tool_call", scope, tool="(batch)", count=len(names), user=user)
+        return all(self.audit("tool_call", scope, tool=name, user=user) for name in names)
 
 
 def build_app(
@@ -347,7 +403,16 @@ def build_app(
         )
     else:
         inner = mcp.streamable_http_app(transport_security=security)
-    return Gate(inner, log_file or AUDIT_LOG, token=token, verifier=verifier, oauth=oauth)
+    known = {t.name for t in mcp._tool_manager.list_tools()}
+    return Gate(
+        inner,
+        log_file or AUDIT_LOG,
+        token=token,
+        verifier=verifier,
+        oauth=oauth,
+        known_tools=known,
+        trusted_proxy=proxy_header(),
+    )
 
 
 def is_loopback(host: str) -> bool:
@@ -371,7 +436,8 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
         oauth_config = oauth.config_from_env()
         verifier = oauth.JWTVerifier(oauth_config) if oauth_config else None
         token, created = (None, False) if oauth_config else load_token(new=new_token)
-    except (TokenError, _policy.PolicyError, oauth.OAuthConfigError) as e:
+        trusted = proxy_header()
+    except (TokenError, _policy.PolicyError, oauth.OAuthConfigError, ValueError) as e:
         print(f"✗ {e}", file=sys.stderr)
         return 2
 
@@ -393,6 +459,8 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765, new_token: bool = Fals
         print(f"Access token: stored in {TOKEN_FILE} (new one: --new-token)")
     if summary:
         print(summary)
+    if trusted:
+        print(f"Behind a tunnel: the client address comes from the {trusted.decode()} header ({TRUSTED_PROXY_ENV}).")
     if not is_loopback(host):
         print(f"! Listening on {host}: reachable from every network this computer is in. Prefer the default")
         print("  127.0.0.1 behind Tailscale Serve or Cloudflare Tunnel. Never expose port 8100 (WebDriverAgent).")

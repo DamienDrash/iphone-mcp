@@ -103,13 +103,41 @@ class XCTestLauncher:
             writer.write(data)
             await writer.drain()
 
+    @staticmethod
+    async def _local_request_head(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> bytes | None:
+        """The first request's header block, if its Host is this forwarder itself.
+
+        WebDriverAgent has no authentication. A web page could reach this local port through DNS rebinding;
+        its requests carry the page's host name, so anything not addressed to 127.0.0.1/localhost is refused.
+        """
+        port = writer.get_extra_info("sockname")[1]
+        try:
+            head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
+        except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, TimeoutError, ConnectionError):
+            return None
+        hosts = [
+            line.split(b":", 1)[1].strip().lower()
+            for line in head.split(b"\r\n")[1:]
+            if line.lower().startswith(b"host:")
+        ]
+        allowed = {f"{h}:{port}".encode() for h in ("127.0.0.1", "localhost", "[::1]")}
+        return head if len(hosts) == 1 and hosts[0] in allowed else None
+
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await self._local_request_head(reader, writer)
+        if head is None:
+            with contextlib.suppress(Exception):
+                writer.write(b"HTTP/1.1 421 Misdirected Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                await writer.drain()
+                writer.close()
+            return
         try:
             remote = await self.provider.create_service_connection(WDA_PORT)
         except Exception as e:  # noqa: BLE001
             log.debug("cannot reach WDA port: %r", e)
             writer.close()
             return
+        await remote.sendall(head)
         tasks = [
             asyncio.create_task(self._pipe_local_to_remote(reader, remote)),
             asyncio.create_task(self._pipe_remote_to_local(remote, writer)),

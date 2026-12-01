@@ -7,6 +7,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -57,6 +58,19 @@ def pid_alive(pid: int) -> bool:
         return True
     except (OSError, ValueError):
         return False
+
+
+def process_name(pid: int) -> str | None:
+    """Executable name of a running process (POSIX `ps`), or None if unknown. Used before signalling a PID
+    from the state file: after a crash or reboot the same number can belong to an unrelated process."""
+    if os.name == "nt":
+        return None
+    try:
+        r = subprocess.run(["ps", "-o", "comm=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    name = r.stdout.strip()
+    return os.path.basename(name) if r.returncode == 0 and name else None
 
 
 # ---------------------------------------------------------------- shared JSON files

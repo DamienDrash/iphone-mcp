@@ -18,6 +18,7 @@ import os
 import time
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import jwt
@@ -60,16 +61,30 @@ def config_from_env() -> OAuthConfig | None:
     missing = [name for name, value in ((AUDIENCE_ENV, audience), (PUBLIC_URL_ENV, public_url)) if not value]
     if missing:
         raise OAuthConfigError(f"{ISSUER_ENV} is set, so these are needed too: {', '.join(missing)}")
-    for name, value in ((ISSUER_ENV, issuer), (PUBLIC_URL_ENV, public_url)):
-        if not value.startswith("https://") and not value.startswith("http://localhost"):
+    jwks_url = os.environ.get(JWKS_ENV, "").strip() or None
+    for name, value in ((ISSUER_ENV, issuer), (PUBLIC_URL_ENV, public_url), (JWKS_ENV, jwks_url or "https://x")):
+        if not secure_url(value):
             raise OAuthConfigError(f"{name} must be an https:// URL, got {value!r}")
     return OAuthConfig(
         issuer=issuer,
         audience=audience,
         public_url=public_url,
-        jwks_url=os.environ.get(JWKS_ENV, "").strip() or None,
+        jwks_url=jwks_url,
         scopes=tuple(os.environ.get(SCOPES_ENV, "").split()),
     )
+
+
+def secure_url(url: str) -> bool:
+    """https with a host name, or plain http only to this computer (for testing with a local provider).
+    The host is parsed, so http://localhost.attacker.example does not count as local."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        return False
+    if not host:
+        return False
+    return parts.scheme == "https" or (parts.scheme == "http" and host in ("localhost", "127.0.0.1", "::1"))
 
 
 def discover_jwks_url(issuer: str, timeout: float = 10) -> str:
@@ -81,7 +96,7 @@ def discover_jwks_url(issuer: str, timeout: float = 10) -> str:
         jwks = r.json()["jwks_uri"]
     except (httpx.HTTPError, ValueError, KeyError) as e:
         raise OAuthConfigError(f"could not read {url}: {e}") from e
-    if not str(jwks).startswith("https://") and not str(jwks).startswith("http://localhost"):
+    if not secure_url(str(jwks)):
         raise OAuthConfigError(f"{url} names a key set that is not https: {jwks}")
     return str(jwks)
 

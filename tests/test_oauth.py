@@ -147,3 +147,21 @@ def test_oauth_accepts_and_logs_the_person(client, tmp_path):
     client.post("/mcp", json=call, headers=headers)
     entries = [json.loads(line) for line in (tmp_path / "remote.log").read_text().splitlines()]
     assert {"event": "tool_call", "tool": "iphone_status", "user": "ada@example.com"}.items() <= entries[-1].items()
+
+
+def test_only_https_or_this_computer_counts_as_secure():
+    # Regression (security review): a plain prefix check accepted http://localhost.attacker.example.
+    assert oauth.secure_url("https://login.example.com/tenant/v2.0")
+    assert oauth.secure_url("http://localhost:8080/realms/test")
+    assert oauth.secure_url("http://127.0.0.1/")
+    for url in ("http://localhost.attacker.example/", "http://idp.example.com", "https://", "ftp://x", "http://[::1"):
+        assert not oauth.secure_url(url), url
+
+
+def test_an_insecure_key_set_url_is_refused(monkeypatch):
+    monkeypatch.setenv(oauth.ISSUER_ENV, "https://idp.example.com")
+    monkeypatch.setenv(oauth.AUDIENCE_ENV, "api://iphone-mcp")
+    monkeypatch.setenv(oauth.PUBLIC_URL_ENV, "https://iphone.example.com/mcp")
+    monkeypatch.setenv(oauth.JWKS_ENV, "http://localhost.attacker.example/keys")
+    with pytest.raises(oauth.OAuthConfigError, match="IPHONE_MCP_OAUTH_JWKS_URL"):
+        oauth.config_from_env()

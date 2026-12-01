@@ -31,8 +31,8 @@ or drive the server from any MCP client with `uv --directory /path/to/iphone-mcp
 ## Guidelines
 
 - New functionality needs automated tests in `tests/`, and bug fixes should come with a test that would have
-  caught the bug. Pull requests without tests for new behaviour are not merged. CI fails if statement
-  coverage drops below 80 % (`uv run pytest --cov=iphone_mcp` shows it locally).
+  caught the bug. Pull requests without tests for new behaviour are not merged. CI fails if coverage of
+  statements and branches drops below 90 % (`uv run pytest --cov=iphone_mcp` shows it locally).
 - The tool interface is pinned in `tests/api_contract.json`. If you change a tool on purpose, regenerate it with
   `uv run python -m tests.contract > tests/api_contract.json` and describe the change in `CHANGELOG.md`.
 - Run `uv run iphone-mcp selftest` against a real iPhone before sending changes to tools or the connection.
@@ -63,6 +63,34 @@ or drive the server from any MCP client with `uv --directory /path/to/iphone-mcp
    CI runs the same checks on macOS, Linux and Windows with Python 3.11–3.13.
 6. The maintainer reviews, may ask for changes, and squash-merges. Releases are cut separately.
    New source files start with the two SPDX header lines used in the existing files (CI checks this).
+
+## Code review
+
+Every change reaches `main` through a pull request. Branch protection requires the CI checks (tests on
+macOS, Linux and Windows, CodeQL, licensing, workflow audit) to pass; nobody can push to `main` directly.
+
+**Who reviews.** A maintainer other than the author reviews each pull request whenever one is available.
+Changes by the lead maintainer are reviewed by the deputy maintainer or another maintainer before the next
+release. A change that has to go out without a second reviewer (for example an urgent security fix) is
+marked as such in the pull request and reviewed afterwards.
+
+**What the reviewer checks:**
+
+1. **Purpose** – the change is wanted (an issue or a clear description) and fits the
+   [roadmap](docs/roadmap.md) and the safety rules (nothing types passwords, passcodes or payment data).
+2. **Correctness** – it does what it says, including error cases; the reviewer reads the code, not only the
+   description.
+3. **Tests** – new behaviour has tests, bug fixes have a regression test, coverage stays at or above 90 %.
+4. **Security** – input from outside is validated, no secrets in code or logs, no new network route or file
+   permission that weakens [docs/security-assurance.md](docs/security-assurance.md); new dependencies are
+   justified, maintained and licence-compatible ([docs/LICENSING.md](docs/LICENSING.md)).
+5. **Public interface** – tools, parameters, CLI commands and environment variables stay compatible within
+   1.x; intentional changes update `tests/api_contract.json` and the CHANGELOG.
+6. **Documentation** – README, docs and CHANGELOG match the new behaviour.
+
+**When it is accepted.** All CI checks are green, the reviewer approves on GitHub (or, for the exception
+above, the pull request says why there was no review), and open review comments are resolved. Maintainers
+merge with *squash*, so each pull request becomes one commit on `main`.
 
 ## Becoming a maintainer
 

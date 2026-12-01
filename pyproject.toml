@@ -30,7 +30,7 @@ dependencies = [
     "pillow>=11.0.0,<14",
     "pydantic>=2.7,<3",
     "pymobiledevice3>=11.59.0,<12",
-    "pyjwt[crypto]>=2.10,<3",  # company sign-in (OAuth) in remote mode; already required by mcp
+    "pyjwt[crypto]>=2.15,<3",  # company sign-in (OAuth); 2.15 refuses key-set redirects and limits refetches
 ]
 
 [project.scripts]
@@ -68,9 +68,10 @@ ignore = ["E501"]
 
 [tool.coverage.run]
 source = ["iphone_mcp"]
+branch = true  # statements and branches together
 
 [tool.coverage.report]
-fail_under = 80
+fail_under = 90
 show_missing = true
 
 [tool.mypy]

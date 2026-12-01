@@ -8,6 +8,7 @@
 - [ ] If a tool changed on purpose: `tests/api_contract.json` regenerated and the change described in `CHANGELOG.md`
 - [ ] `CHANGELOG.md` has an entry under *Unreleased* for user-visible changes
 - [ ] Nothing types passwords, passcodes or payment data, and no credentials are in the diff
+- [ ] Ready for review against [CONTRIBUTING.md → Code review](https://github.com/DamienDrash/iphone-mcp/blob/main/CONTRIBUTING.md#code-review)
 
 ## Tested on a real iPhone?
 
