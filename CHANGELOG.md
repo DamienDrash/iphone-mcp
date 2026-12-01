@@ -35,7 +35,7 @@ Optional features for teams and companies – nothing changes for personal use. 
   case](docs/security-assurance.md), public [roadmap](docs/roadmap.md), how vulnerability reports are handled
   and how to verify releases ([SECURITY.md](SECURITY.md)), coding style ([CONTRIBUTING.md](CONTRIBUTING.md))
   and role responsibilities ([GOVERNANCE.md](GOVERNANCE.md)).
-- GOVERNANCE.md names a deputy maintainer (@FuerstDataSolution) with repository and PyPI rights and
+- GOVERNANCE.md names a deputy maintainer (@FuerstDataSolution) with write access and
   describes how the project continues if the lead maintainer is unavailable.
 - Document the iOS automation banner and how to end a lingering WebDriverAgent session (thanks, Daytonrad –
   #20).
