@@ -14,3 +14,6 @@ vendor/
 /PO-STATUS.md
 .coverage
 coverage.xml
+
+# Hypothesis example database (must not end up in the sdist)
+.hypothesis/

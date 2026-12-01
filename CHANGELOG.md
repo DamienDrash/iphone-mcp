@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The 1.2.0 source distribution contained the test suite's `.hypothesis/` example database (test inputs
+  only, no secrets), which also made it differ from a local rebuild; the wheel was not affected. Releases
+  now build before running the tests, and the folder is ignored.
+
 ## 1.2.0 – 2026-12-01 · security review, enterprise options
 
 Optional features for teams and companies, and the fixes from a full [security
