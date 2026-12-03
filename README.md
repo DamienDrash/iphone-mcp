@@ -23,9 +23,15 @@
 
 **An [MCP](https://modelcontextprotocol.io) server that gives Claude Code, OpenAI Codex and any other MCP client<br>eyes and hands on a real, physical iPhone – over a cable or Wi-Fi.**
 
-[Quick start](#-quick-start) · [Tools](#-tools) · [Wi-Fi](#-wi-fi) · [Linux & Windows](#-linux--windows) · [Reliability](#-reliability) · [Safety](#-safety) · [Teams & companies](#-teams--companies) · [Troubleshooting](#-troubleshooting) · [Sponsor ❤](#-support-the-project)
+[Quick start](#-quick-start) · [Tools](#-tools) · [Wi-Fi](#-wi-fi) · [Linux & Windows](#-linux--windows) · [Reliability](#-reliability) · [Safety](#-safety) · [Teams & companies](#-teams--companies) · [Troubleshooting](#-troubleshooting) · [Comparison](docs/COMPARISON.md) · [Sponsor ❤](#-support-the-project)
 
 </div>
+
+> [!TIP]
+> **iphone-mcp is free and stays free – no subscription, no account, no cloud.** Real iPhones for automation
+> in a device cloud cost from $199 a month per parallel session or $0.17 per device-minute
+> ([comparison](docs/COMPARISON.md)), and screenshots of your app go to the vendor. If iphone-mcp saves you
+> one of those, consider [sponsoring the project](https://github.com/sponsors/DamienDrash).
 
 ---
 
@@ -80,6 +86,21 @@ On Linux and Windows, WebDriverAgent starts **without Xcode** through pymobilede
 </td>
 </tr>
 </table>
+
+## 💸 Why iphone-mcp
+
+| | iphone-mcp | BrowserStack App Automate | TestMu AI (LambdaTest) | AWS Device Farm | Firebase Test Lab |
+|---|---|---|---|---|---|
+| Price | **free** | $199/month billed yearly, $249 monthly | $199/month billed yearly | $0.17/device-minute or $250/month per slot | $5/device-hour |
+| Which iPhone | **your own, with your apps and data** | shared cloud device | shared cloud device | shared cloud device | Google's devices |
+| Account | **none** | yes | yes | AWS | Google |
+| Device traffic | **only between your computer and your phone** | vendor cloud | vendor cloud | AWS | Google |
+| MCP server for agents | **yes** | yes (paid plan) | yes | no | no |
+
+Prices per parallel session or per use, as the vendors published them on 3 December 2026. The cloud farms
+offer hundreds of device models and large parallel test runs, which iphone-mcp does not. The full comparison
+with Kobiton, Sauce Labs, Maestro and the open-source tools mobile-mcp, appium-mcp and Appium, every claim
+with its source: **[docs/COMPARISON.md](docs/COMPARISON.md)**.
 
 ## 🚀 Quick start
 
@@ -503,7 +524,7 @@ Built by **Damien Frigewski** – [@DamienDrash](https://github.com/DamienDrash)
 
 ## 💖 Support the project
 
-iphone-mcp is free and open source, and it stays that way. If it saves you time, you can support its development through **[GitHub Sponsors](https://github.com/sponsors/DamienDrash)**. Monthly and one-time options are available, and every amount helps. Sponsors get nothing extra in the software; it's simply a thank-you that keeps the work going.
+iphone-mcp gives an agent a real iPhone – your own. Device clouds rent one for $2,388 a year per parallel session and more ([comparison](docs/COMPARISON.md)). It is free and open source, and it stays that way. If it saves you time or a subscription, you can support its development through **[GitHub Sponsors](https://github.com/sponsors/DamienDrash)**. Monthly and one-time options are available, and every amount helps. **Sponsoring unlocks nothing in the software**: no paid features, no early builds. It keeps the work going: testing on more iPhones and iOS versions, and quick fixes when a new iOS release breaks something.
 
 <a href="https://github.com/sponsors/DamienDrash"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-%E2%9D%A4-db61a2?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor Damien Frigewski on GitHub"></a>
 

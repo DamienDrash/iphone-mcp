@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Documentation
+
+- [docs/COMPARISON.md](docs/COMPARISON.md) compares iphone-mcp with device clouds (BrowserStack, TestMu AI,
+  AWS Device Farm, Firebase Test Lab, Kobiton, Sauce Labs) and open-source tools, with prices and sources;
+  the README shows a short version.
+
 ### Fixed
 
 - The SBOM now has a `serialNumber` (derived from name and version, so the build stays reproducible). Without
