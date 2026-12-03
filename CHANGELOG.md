@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.3.1 – 2026-12-03 · signed SBOM, cost comparison
+
+A maintenance release: nothing changes in the tools, existing agents and prompts keep working.
+
 ### Documentation
 
 - [docs/COMPARISON.md](docs/COMPARISON.md) compares iphone-mcp with device clouds (BrowserStack, TestMu AI,
@@ -13,6 +17,11 @@
 - The SBOM now has a `serialNumber` (derived from name and version, so the build stays reproducible). Without
   it, signing the SBOM failed in the 1.3.0 release, which was then finished by hand; its packages and
   provenance are signed as usual, only its SBOM is not.
+
+### Dependencies
+
+- The lock file moves to pymobiledevice3 11.67.1 and httpx 0.29.0 (#42); the release workflow uses
+  cosign-installer 4.1.4 (#41). The version ranges in `pyproject.toml` are unchanged.
 
 ## 1.3.0 – 2026-12-01 · batch, more gestures, 12 languages
 
