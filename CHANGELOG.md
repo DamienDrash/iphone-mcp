@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Launch or close Calculator, Books, Podcasts, Translate, Freeform, Voice Memos, FaceTime, Home, Stocks
+  and Find My by their English or German names without querying the installed apps (#15).
+
 ## 1.3.1 – 2026-12-03 · signed SBOM, cost comparison
 
 A maintenance release: nothing changes in the tools, existing agents and prompts keep working.
