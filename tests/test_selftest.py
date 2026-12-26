@@ -20,6 +20,9 @@ TOOLS = (
     "iphone_tap_text",
     "iphone_keep_awake",
     "iphone_list_apps",
+    "iphone_tap",
+    "iphone_type",
+    "iphone_open_url",
 )
 GOOD = {
     "iphone_start_agent": "WebDriverAgent is running, connected via USB.",
@@ -117,3 +120,92 @@ def test_counts_failed_steps_and_marks_optional_ones(phone, monkeypatch, capsys)
     assert "3 check(s) failed." in out  # the three waits for 'General'
     assert "• App list" in out
     assert stops == []  # the agent was already running: leave it running
+
+
+class FakeClient:
+    """The few direct WebDriverAgent calls of the extended run."""
+
+    def __init__(self, fields=((1, 100),)):
+        self.fields = fields  # (width, y) of each search field
+
+    async def window_size(self):
+        return 430, 932
+
+    async def find_elements(self, using, value):
+        assert (using, value) == ("class name", "XCUIElementTypeSearchField")
+        return [str(i) for i in range(len(self.fields))]
+
+    async def element_rect(self, eid):
+        width, y = self.fields[int(eid)]
+        return {"x": 20, "y": y, "width": width, "height": 40}
+
+    async def active_app(self):
+        return {"bundleId": "com.example.browser"}
+
+
+@pytest.fixture
+def extended_phone(phone, monkeypatch):
+    client = FakeClient()
+
+    async def get():
+        return client
+
+    async def no_wait(_):
+        return None
+
+    monkeypatch.setattr(server.conn, "get", get)
+    monkeypatch.setattr(selftest.asyncio, "sleep", no_wait)
+    return *phone, client
+
+
+def test_default_run_neither_types_nor_opens_urls(phone, capsys):
+    _, calls, _ = phone
+    assert selftest.run() == 0
+    assert not {"iphone_type", "iphone_open_url", "iphone_tap"} & set(calls)
+    assert "iphone_type, iphone_open_url" in capsys.readouterr().out
+
+
+def test_extended_run_types_clears_and_closes_the_browser(extended_phone, monkeypatch, capsys):
+    typed, closed = [], []
+
+    async def type_(text, submit=False, replace=False):
+        typed.append((text, submit, replace))
+        return "Typed."
+
+    async def close(app):
+        closed.append(app)
+        return "Terminated."
+
+    monkeypatch.setattr(server, "iphone_type", type_)
+    monkeypatch.setattr(server, "iphone_close_app", close)
+    assert selftest.run(extended=True) == 0
+    out = capsys.readouterr().out
+    assert out.count("✓") == 26 and "✗" not in out
+    assert "Extended:" in out and "iphone_type" not in out
+    assert typed == [("iphone-mcp", False, True), ("", False, True)]  # never submitted
+    assert closed == [selftest.SETTINGS, selftest.SETTINGS, "com.example.browser"]
+
+
+def test_extended_run_scrolls_to_a_hidden_search_field(extended_phone, capsys):
+    _, calls, _, client = extended_phone
+    client.fields = ((300, -60), (0, 100))
+    assert selftest.run(extended=True) == 1
+    assert "no search field found" in capsys.readouterr().out
+    assert calls.count("iphone_scroll") == 4  # two of the default run, two to look for the field
+
+
+def test_extended_run_closes_nothing_without_the_page(extended_phone, monkeypatch, capsys):
+    closed = []
+
+    async def wait_for(text, **kwargs):
+        return "Timeout after 1s" if text == selftest.PAGE_TITLE else "visible"
+
+    async def close(app):
+        closed.append(app)
+        return "Terminated."
+
+    monkeypatch.setattr(server, "iphone_wait_for", wait_for)
+    monkeypatch.setattr(server, "iphone_close_app", close)
+    assert selftest.run(extended=True) == 1
+    assert "nothing closed" in capsys.readouterr().out
+    assert closed == [selftest.SETTINGS, selftest.SETTINGS]

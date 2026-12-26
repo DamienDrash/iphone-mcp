@@ -7,6 +7,8 @@
 - Launch or close 30 Apple apps by the name they have in any of the 47 languages Apple ships, for example
   "Réglages", "Ajustes" or "設定". The names come from Apple's own files (`scripts/app_names.py`); an installed app
   with exactly that name goes first.
+- `iphone-mcp selftest --extended` also checks typing and opening URLs: it types into the Settings search, clears it,
+  opens example.com and closes the browser (#17).
 
 ## 1.3.1 – 2026-12-03 · signed SBOM, cost comparison
 

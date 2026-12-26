@@ -67,10 +67,11 @@ def test_http_options_need_http(capsys):
 def test_setup_and_selftest_dispatch(monkeypatch):
     seen = {}
     monkeypatch.setattr(setup_wda, "run", lambda *a, **kw: seen.update(args=a, kw=kw) or 3)
-    monkeypatch.setattr(selftest, "run", lambda: 4)
+    monkeypatch.setattr(selftest, "run", lambda extended: 5 if extended else 4)
     assert cli.main(["setup", "--udid", "U1", "--team", "T1", "--bundle-id", "com.x", "--ipa", "a.ipa"]) == 3
     assert seen == {"args": ("U1", "T1", "com.x"), "kw": {"prebuilt": False, "ipa": "a.ipa"}}
     assert cli.main(["selftest"]) == 4
+    assert cli.main(["selftest", "--extended"]) == 5
 
 
 class FakeConnection:

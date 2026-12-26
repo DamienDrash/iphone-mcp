@@ -365,7 +365,7 @@ Reports are welcome.
 | `iphone-mcp doctor` | Check Xcode / signing / iPhone / connection |
 | `iphone-mcp setup [--udid …] [--team …]` | Build & install WebDriverAgent with Xcode |
 | `iphone-mcp setup --prebuilt` · `--ipa FILE` | Without Xcode: download the prebuilt app / install a signed one |
-| `iphone-mcp selftest` | Try the tools on the iPhone with harmless actions (Settings, scrolling, back) |
+| `iphone-mcp selftest [--extended]` | Try the tools on the iPhone with harmless actions (Settings, scrolling, back); `--extended` also types into the Settings search, opens example.com and closes the browser |
 | `iphone-mcp start` · `stop` | Start / stop WebDriverAgent without an MCP client |
 | `iphone-mcp auto-unlock on` · `off` · `status` | Optional automatic unlock for test devices ([read the warning](#auto-unlock-optional-off-by-default)) |
 
