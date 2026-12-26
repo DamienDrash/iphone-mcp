@@ -17,6 +17,11 @@ keep working.
 - `iphone-mcp selftest --extended` also checks typing and opening URLs: it types into the Settings search, clears it,
   opens example.com and closes the browser (#17).
 
+### Fixed
+
+- `iphone-mcp selftest` scrolls to "General" when hints from Apple at the top of Settings push it off the screen;
+  before, four checks failed although the tools worked.
+
 ### Dependencies
 
 - The lock file moves to mcp 2.4.1 and pymobiledevice3 11.83.0 (#50, #54, #57). The version ranges in

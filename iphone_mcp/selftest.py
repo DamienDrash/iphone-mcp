@@ -12,6 +12,7 @@ browser. Nothing is sent, bought, deleted or changed in the settings; the page s
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -40,6 +41,26 @@ def _text(result: Any) -> str:
 def _ok(result: Any) -> bool:
     text = _text(result)
     return not any(text.startswith(m) or f"\n{m}" in text for m in FAIL_MARKERS)
+
+
+async def _show_general() -> str:
+    """Bring "General" clear of the lower edge: hints from Apple above it can push it off the screen."""
+    w = await server.conn.get()
+    _, height = await w.window_size()
+    result = ""
+    for attempt in range(5):
+        if attempt:
+            await server.iphone_scroll("down", 0.3)
+        result = await server.iphone_wait_for(GENERAL, timeout=4 if attempt == 0 else 1, exact=True)
+        position = re.search(r"\(-?\d+, (-?\d+)\)", result)
+        if position and int(position[1]) < height * 0.8:  # below that, the search bar may cover it
+            break
+    return result
+
+
+async def _tap_general() -> str:
+    shown = await _show_general()
+    return await server.iphone_tap_text(GENERAL, exact=True) if _ok(shown) else shown
 
 
 async def _focus_search() -> str:
@@ -98,17 +119,17 @@ async def _run(extended: bool = False) -> int:
         (t("selftest.step.ui_tree"), server.iphone_ui_tree, lambda r: "[" in _text(r)),
         (t("selftest.step.close_fresh"), lambda: server.iphone_close_app(SETTINGS), None),
         (t("selftest.step.launch"), lambda: server.iphone_launch_app(SETTINGS), None),
-        (t("selftest.step.wait_general"), lambda: server.iphone_wait_for(GENERAL, timeout=10, exact=True), None),
+        (t("selftest.step.wait_general"), _show_general, None),
         (t("selftest.step.scroll_down"), lambda: server.iphone_scroll("down", 0.3), None),
         (t("selftest.step.scroll_up"), lambda: server.iphone_scroll("up", 0.3), None),
-        (t("selftest.step.tap_general"), lambda: server.iphone_tap_text(GENERAL, exact=True), None),
+        (t("selftest.step.tap_general"), _tap_general, None),
         (
             t("selftest.step.wait_left"),
             lambda: server.iphone_wait_for(GENERAL, timeout=10, gone=True, exact=True),
             None,
         ),
         (t("selftest.step.back"), lambda: server.iphone_tap_text("BackButton", exact=True), None),
-        (t("selftest.step.wait_again"), lambda: server.iphone_wait_for(GENERAL, timeout=10, exact=True), None),
+        (t("selftest.step.wait_again"), _show_general, None),
         *(_typing_steps() if extended else []),
         (t("selftest.step.keep_awake"), lambda: server.iphone_keep_awake(True), None),
         (t("selftest.step.close"), lambda: server.iphone_close_app(SETTINGS), None),

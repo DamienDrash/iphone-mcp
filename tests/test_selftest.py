@@ -30,7 +30,29 @@ GOOD = {
     "iphone_screenshot": [object(), "430×932 points"],
     "iphone_ui_tree": '[Button] "General" @(1,2) 3×4',
     "iphone_list_apps": "Settings — com.apple.Preferences",
+    "iphone_wait_for": "“com.apple.settings.general” is visible at (215, 400).",
 }
+
+
+class FakeClient:
+    """The few direct WebDriverAgent calls of the extended run."""
+
+    def __init__(self, fields=((1, 100),)):
+        self.fields = fields  # (width, y) of each search field
+
+    async def window_size(self):
+        return 430, 932
+
+    async def find_elements(self, using, value):
+        assert (using, value) == ("class name", "XCUIElementTypeSearchField")
+        return [str(i) for i in range(len(self.fields))]
+
+    async def element_rect(self, eid):
+        width, y = self.fields[int(eid)]
+        return {"x": 20, "y": y, "width": width, "height": 40}
+
+    async def active_app(self):
+        return {"bundleId": "com.example.browser"}
 
 
 @pytest.fixture
@@ -54,7 +76,9 @@ def phone(monkeypatch):
         monkeypatch.setattr(server, name, tool(name))
 
     async def get():
-        raise WDAConnectionError("not running yet")
+        if not calls:
+            raise WDAConnectionError("not running yet")
+        return FakeClient()
 
     async def stop_wda():
         stops.append(1)
@@ -112,35 +136,14 @@ def test_counts_failed_steps_and_marks_optional_ones(phone, monkeypatch, capsys)
     answers["iphone_list_apps"] = "App list unavailable (needs the cable or Wi-Fi sync)."
 
     async def connected():
-        return object()
+        return FakeClient()
 
     monkeypatch.setattr(server.conn, "get", connected)
     assert selftest.run() == 1
     out = capsys.readouterr().out
-    assert "3 check(s) failed." in out  # the three waits for 'General'
+    assert "4 check(s) failed." in out  # the three waits for 'General' and the tap on it
     assert "• App list" in out
     assert stops == []  # the agent was already running: leave it running
-
-
-class FakeClient:
-    """The few direct WebDriverAgent calls of the extended run."""
-
-    def __init__(self, fields=((1, 100),)):
-        self.fields = fields  # (width, y) of each search field
-
-    async def window_size(self):
-        return 430, 932
-
-    async def find_elements(self, using, value):
-        assert (using, value) == ("class name", "XCUIElementTypeSearchField")
-        return [str(i) for i in range(len(self.fields))]
-
-    async def element_rect(self, eid):
-        width, y = self.fields[int(eid)]
-        return {"x": 20, "y": y, "width": width, "height": 40}
-
-    async def active_app(self):
-        return {"bundleId": "com.example.browser"}
 
 
 @pytest.fixture
@@ -209,3 +212,25 @@ def test_extended_run_closes_nothing_without_the_page(extended_phone, monkeypatc
     assert selftest.run(extended=True) == 1
     assert "nothing closed" in capsys.readouterr().out
     assert closed == [selftest.SETTINGS, selftest.SETTINGS]
+
+
+def test_general_is_scrolled_into_view(phone, monkeypatch):
+    """Off the screen first, then behind the search bar, then free."""
+    _, calls, _ = phone
+    calls.append("connected")
+    answers = iter(["Timeout after 4s", "visible at (215, 900).", "visible at (215, 640)."])
+
+    async def wait_for(text, **kwargs):
+        return next(answers)
+
+    monkeypatch.setattr(server, "iphone_wait_for", wait_for)
+    assert selftest.asyncio.run(selftest._show_general()) == "visible at (215, 640)."
+    assert calls.count("iphone_scroll") == 2
+
+
+def test_general_is_not_tapped_when_missing(phone):
+    answers, calls, _ = phone
+    calls.append("connected")
+    answers["iphone_wait_for"] = "Timeout after 1s"
+    assert selftest.asyncio.run(selftest._tap_general()) == "Timeout after 1s"
+    assert "iphone_tap_text" not in calls
