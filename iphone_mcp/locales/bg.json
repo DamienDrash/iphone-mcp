@@ -30,6 +30,7 @@
  "setup.err.no_certificate": "Не е намерен сертификат 'Apple Development'. Отворете Xcode → Settings → Accounts, влезте с Apple ID (и безплатен става) и щракнете 'Manage Certificates' → '+' → Apple Development.",
  "setup.err.several_teams": "Открити са няколко екипа, изберете един с --team: {teams}",
  "doctor.version": "iphone-mcp {version} на {platform}",
+ "doctor.update": "Налична е версия {latest}. Как да обновите: {url}",
  "doctor.language": "Език: {name} (промяна с IPHONE_MCP_LANG: {codes})",
  "doctor.no_xcode": "Xcode не е намерен (нужен за setup/start)",
  "doctor.teams": "Екипи за подписване: {teams}",

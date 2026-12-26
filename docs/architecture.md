@@ -38,6 +38,7 @@ flowchart LR
 | `oauth.py` | Optional company sign-in: checks JWT access tokens against the identity provider's published keys (OAuth 2.1 resource server). |
 | `policy.py` | Optional admin policy file: allowed apps, switched-off tools, read-only mode, allowed URL prefixes. Fail-closed. |
 | `paths.py` | Where configuration, state, build output and logs live (never inside the repository); per-device state with file locks. |
+| `updates.py` | Update notice of `iphone-mcp doctor`: asks PyPI for the latest version, never from the server. |
 | `selftest.py` | `iphone-mcp selftest`: harmless end-to-end check of the tools on a real iPhone. |
 
 ## Main flows
