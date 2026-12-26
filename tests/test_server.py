@@ -60,10 +60,28 @@ def test_scroll_vector(direction, expected):
     assert server.scroll_vector(direction, 0.5, (430, 932)) == expected
 
 
-def test_resolve_app_known_names_and_bundle_ids():
+def test_resolve_app_known_names_and_bundle_ids(monkeypatch):
+    async def unexpected_lookup():
+        pytest.fail("Known app names should not require a device lookup")
+
+    monkeypatch.setattr(server, "installed_apps", unexpected_lookup)
     assert asyncio.run(server.resolve_app("Einstellungen")) == "com.apple.Preferences"
     assert asyncio.run(server.resolve_app("Settings")) == "com.apple.Preferences"
     assert asyncio.run(server.resolve_app("com.example.app")) == "com.example.app"
+    for names, bundle_id in [
+        (("Calculator", "Rechner"), "com.apple.calculator"),
+        (("Books", "Bücher"), "com.apple.iBooks"),
+        (("Podcasts",), "com.apple.podcasts"),
+        (("Translate", "Übersetzen"), "com.apple.Translate"),
+        (("Freeform", "Freiform"), "com.apple.freeform"),
+        (("Voice Memos", "Sprachmemos"), "com.apple.VoiceMemos"),
+        (("FaceTime",), "com.apple.facetime"),
+        (("Home",), "com.apple.Home"),
+        (("Stocks", "Aktien"), "com.apple.stocks"),
+        (("Find My", "Wo ist?"), "com.apple.findmy"),
+    ]:
+        for name in names:
+            assert asyncio.run(server.resolve_app(name)) == bundle_id
 
 
 def test_resolve_app_unknown(monkeypatch):

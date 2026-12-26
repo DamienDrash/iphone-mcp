@@ -81,6 +81,23 @@ KNOWN_APPS = {
     "shortcuts": "com.apple.shortcuts",
     "kurzbefehle": "com.apple.shortcuts",
     "testflight": "com.apple.TestFlight",
+    "calculator": "com.apple.calculator",
+    "rechner": "com.apple.calculator",
+    "books": "com.apple.iBooks",
+    "bücher": "com.apple.iBooks",
+    "podcasts": "com.apple.podcasts",
+    "translate": "com.apple.Translate",
+    "übersetzen": "com.apple.Translate",
+    "freeform": "com.apple.freeform",
+    "freiform": "com.apple.freeform",
+    "voice memos": "com.apple.VoiceMemos",
+    "sprachmemos": "com.apple.VoiceMemos",
+    "facetime": "com.apple.facetime",
+    "home": "com.apple.Home",
+    "stocks": "com.apple.stocks",
+    "aktien": "com.apple.stocks",
+    "find my": "com.apple.findmy",
+    "wo ist?": "com.apple.findmy",
 }
 
 # Element types shown in the UI tree even without a label
