@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from iphone_mcp import __version__, cli, connection, paths, policy, remote, selftest, server, setup_wda
+from iphone_mcp import __version__, cli, connection, paths, policy, remote, selftest, server, setup_wda, updates
 from iphone_mcp.wda import WDAConnectionError, WDAError
 
 
@@ -142,9 +142,19 @@ def doctor_env(monkeypatch, *, mac, xcode=True, teams=("ABCDE12345",), devices=(
         self.transport = "USB (usbmux)"
         return object()
 
+    monkeypatch.setattr(updates, "newer_version", lambda: None)  # no request to PyPI in tests
     monkeypatch.setattr(connection, "coredevice_devices", cd)
     monkeypatch.setattr(connection, "usbmux_devices_all", um)
     monkeypatch.setattr(connection.Connection, "get", get)
+
+
+def test_doctor_mentions_a_newer_version(isolated_paths, monkeypatch, capsys):
+    doctor_env(monkeypatch, mac=False)
+    assert cli.main(["doctor"]) == 0
+    assert "is available" not in capsys.readouterr().out
+    monkeypatch.setattr(updates, "newer_version", lambda: "9.9.9")
+    assert cli.main(["doctor"]) == 0  # a notice, not a failed check
+    assert f"• Version 9.9.9 is available. How to update: {updates.HELP_URL}" in capsys.readouterr().out
 
 
 def test_doctor_all_good_on_mac(isolated_paths, monkeypatch, capsys):

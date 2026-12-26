@@ -16,6 +16,7 @@ from .i18n import t
 
 
 def _doctor() -> int:
+    from . import updates
     from .connection import Connection, coredevice_devices, usbmux_devices_all
     from .setup_wda import find_teams
 
@@ -28,6 +29,8 @@ def _doctor() -> int:
         print(f"{mark} {text}")
 
     line(True, t("doctor.version", version=__version__, platform=sys.platform))
+    if latest := updates.newer_version():
+        line(None, t("doctor.update", latest=latest, url=updates.HELP_URL))
     line(None, t("doctor.language", name=i18n.LANGUAGES[i18n.language()], codes=", ".join(i18n.LANGUAGES)))
     if paths.IS_MAC:
         xb = shutil.which("xcodebuild")

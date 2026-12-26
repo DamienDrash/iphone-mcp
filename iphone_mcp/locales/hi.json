@@ -30,6 +30,7 @@
  "setup.err.no_certificate": "कोई 'Apple Development' सर्टिफ़िकेट नहीं मिला। Xcode → Settings → Accounts खोलें, अपनी Apple ID से साइन इन करें (मुफ़्त वाली भी चलेगी) और 'Manage Certificates' → '+' → Apple Development पर क्लिक करें।",
  "setup.err.several_teams": "कई टीमें मिलीं, --team से एक चुनें: {teams}",
  "doctor.version": "iphone-mcp {version}, {platform} पर",
+ "doctor.update": "संस्करण {latest} उपलब्ध है। अपडेट करने का तरीका: {url}",
  "doctor.language": "भाषा: {name} (IPHONE_MCP_LANG से बदलें: {codes})",
  "doctor.no_xcode": "Xcode नहीं मिला (setup/start के लिए ज़रूरी)",
  "doctor.teams": "साइनिंग टीमें: {teams}",

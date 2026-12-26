@@ -362,7 +362,7 @@ Reports are welcome.
 |---|---|
 | `iphone-mcp` | Run the MCP server on stdio (what your client starts) |
 | `iphone-mcp serve --http [--host 127.0.0.1] [--port 8765] [--new-token]` | Run it over HTTP with an access token for [remote access](#-remote-access-support) |
-| `iphone-mcp doctor` | Check Xcode / signing / iPhone / connection |
+| `iphone-mcp doctor` | Check Xcode / signing / iPhone / connection, and whether a newer version is available |
 | `iphone-mcp setup [--udid …] [--team …]` | Build & install WebDriverAgent with Xcode |
 | `iphone-mcp setup --prebuilt` · `--ipa FILE` | Without Xcode: download the prebuilt app / install a signed one |
 | `iphone-mcp selftest [--extended]` | Try the tools on the iPhone with harmless actions (Settings, scrolling, back); `--extended` also types into the Settings search, opens example.com and closes the browser |
@@ -376,12 +376,29 @@ German. It follows your system language; `IPHONE_MCP_LANG=bg` (or `zh`, `hi`, `e
 best with one stable language, and it answers you in yours anyway. The translations were made with AI help;
 corrections from native speakers are very welcome (`iphone_mcp/locales/<lang>.json`).
 
+## 🔄 Updating
+
+`uvx iphone-mcp` may keep using a version it has downloaded before. To get the latest release:
+
+| Installed with | Update |
+|---|---|
+| `uvx` | Use `iphone-mcp@latest` instead of `iphone-mcp` in your client's configuration, then restart the client. uv then looks for a new release at every start (needs internet). In Claude Code: `claude mcp remove iphone -s user`, then `claude mcp add iphone -s user -- uvx iphone-mcp@latest` |
+| `pip` | `pip install --upgrade iphone-mcp`, then restart the client |
+
+Prefer to update when you decide? Pin a version, for example `iphone-mcp@1.4.0`.
+
+`uvx iphone-mcp@latest --version` shows the latest version. `iphone-mcp doctor` tells you when a newer one is
+available. For that it reads the public package page on PyPI; nothing about you or your iPhone is sent, and
+`IPHONE_MCP_UPDATE_CHECK=0` turns it off. The running server never checks. What changed is in the
+[changelog](CHANGELOG.md).
+
 ## ⚙️ Configuration
 
 | Environment variable | Meaning |
 |---|---|
 | `IPHONE_MCP_UDID` | The iPhone this server controls; one server per iPhone (see [Several iPhones](#-several-iphones)). Also stops `iphone_select_device` from switching |
 | `IPHONE_MCP_LANG` | Language of the command line: `en`, `zh`, `hi`, `es`, `ar`, `fr`, `bn`, `pt`, `ru`, `id`, `bg`, `de` (default: system language) |
+| `IPHONE_MCP_UPDATE_CHECK` | `1` (default) lets `doctor` ask PyPI for the latest version; `0` turns it off. The server never asks |
 | `IPHONE_MCP_AUTO_UNLOCK_REMOTE` | `0` (default). `1` lets auto-unlock work over `serve --http` too |
 | `IPHONE_MCP_MODE` | `auto` (default), `usb` or `wifi` |
 | `IPHONE_MCP_ALLOW_PLAIN_WIFI` | `0` (default). `1` also allows the two unencrypted Wi-Fi routes to WebDriverAgent – usbmux over Wi-Fi sync and the iPhone's last known Wi-Fi IP. Only on networks you trust; the Xcode tunnel and the pymobiledevice3 tunnel are encrypted and need no opt-in |

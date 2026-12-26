@@ -20,7 +20,8 @@ described in [architecture.md](architecture.md); reporting a vulnerability: [SEC
 4. **Accountability in remote mode.** Every tool call and every rejected request is written to an audit log
    with time, tool name and client (and the person, with OAuth) – never with tool arguments.
 5. **Nothing leaves the machine except what the agent asks for.** No telemetry. Screenshots and screen text go
-   only to the MCP client that requested them.
+   only to the MCP client that requested them. The command `iphone-mcp doctor` reads the public package page on
+   PyPI to mention a newer version; it sends no data about the user or the iPhone and can be turned off.
 6. **Supply-chain integrity.** Releases are built by GitHub Actions and published with PyPI Trusted
    Publishing; every PyPI file has a Sigstore-signed attestation, and GitHub releases attach a signed SLSA
    provenance and a signed CycloneDX SBOM (see [verifying releases](../SECURITY.md#verifying-releases)).

@@ -30,6 +30,7 @@
  "setup.err.no_certificate": "Aucun certificat 'Apple Development' trouvé. Ouvrez Xcode → Settings → Accounts, connectez-vous avec votre Apple ID (un gratuit suffit) et cliquez sur 'Manage Certificates' → '+' → Apple Development.",
  "setup.err.several_teams": "Plusieurs équipes trouvées, choisissez-en une avec --team : {teams}",
  "doctor.version": "iphone-mcp {version} sur {platform}",
+ "doctor.update": "La version {latest} est disponible. Comment mettre à jour : {url}",
  "doctor.language": "Langue : {name} (à changer avec IPHONE_MCP_LANG : {codes})",
  "doctor.no_xcode": "Xcode introuvable (nécessaire pour setup/start)",
  "doctor.teams": "Équipes de signature : {teams}",

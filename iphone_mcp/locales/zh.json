@@ -30,6 +30,7 @@
  "setup.err.no_certificate": "未找到 'Apple Development' 证书。打开 Xcode → Settings → Accounts，用你的 Apple ID 登录（免费的也可以），然后点击 'Manage Certificates' → '+' → Apple Development。",
  "setup.err.several_teams": "找到多个团队，请用 --team 选择一个：{teams}",
  "doctor.version": "iphone-mcp {version}，运行于 {platform}",
+ "doctor.update": "新版本 {latest} 已发布。更新方法：{url}",
  "doctor.language": "语言：{name}（可通过 IPHONE_MCP_LANG 更改：{codes}）",
  "doctor.no_xcode": "未找到 Xcode（setup/start 需要）",
  "doctor.teams": "签名团队：{teams}",

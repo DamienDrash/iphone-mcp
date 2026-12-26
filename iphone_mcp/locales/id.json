@@ -30,6 +30,7 @@
  "setup.err.no_certificate": "Sertifikat 'Apple Development' tidak ditemukan. Buka Xcode → Settings → Accounts, masuk dengan Apple ID Anda (yang gratis pun bisa) dan klik 'Manage Certificates' → '+' → Apple Development.",
  "setup.err.several_teams": "Ditemukan beberapa tim, pilih satu dengan --team: {teams}",
  "doctor.version": "iphone-mcp {version} di {platform}",
+ "doctor.update": "Versi {latest} tersedia. Cara memperbarui: {url}",
  "doctor.language": "Bahasa: {name} (ubah dengan IPHONE_MCP_LANG: {codes})",
  "doctor.no_xcode": "Xcode tidak ditemukan (diperlukan untuk setup/start)",
  "doctor.teams": "Tim penandatanganan: {teams}",

@@ -177,7 +177,8 @@ What goes where when an agent controls the phone:
 | Screenshots, UI tree (screen text) | iphone-mcp → **your MCP client → your AI model provider**. Treat the phone's screen as shared with that provider: use test accounts and test data, and your provider's enterprise / zero-retention terms where needed. |
 | Taps, typed text, URLs | MCP client → iphone-mcp → WebDriverAgent on the iPhone. Not stored by iphone-mcp; the remote audit log has tool names only (for `iphone_batch`, the tool of every step). |
 | WebDriverAgent traffic | Between the computer and the iPhone only: cable, or the encrypted Xcode / pymobiledevice3 tunnel. Unencrypted Wi-Fi routes are off unless `IPHONE_MCP_ALLOW_PLAIN_WIFI=1`. Port 8100 has no authentication – never expose it. |
-| Telemetry | None. iphone-mcp sends nothing to the maintainer or any third party. |
+| Telemetry | None. iphone-mcp sends no usage data to the maintainer or any third party. |
+| Update check | Only `iphone-mcp doctor`: one request for the public package page on PyPI, without any data about the user, the iPhone or the installed version. `IPHONE_MCP_UPDATE_CHECK=0` turns it off. The server never checks. |
 
 Main risks and the controls for them:
 
