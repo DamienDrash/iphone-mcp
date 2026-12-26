@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `iphone-mcp doctor` tells you when a newer version is available. It reads the public package page on PyPI and sends
+  nothing about you or your iPhone; `IPHONE_MCP_UPDATE_CHECK=0` turns it off. The server never checks.
+- README: how to update, with `iphone-mcp@latest`.
+
 ## 1.4.0 – 2026-12-26 · app names in 47 languages, extended selftest
 
 More app names and an optional longer selftest; tools and parameters are unchanged, existing agents and prompts
