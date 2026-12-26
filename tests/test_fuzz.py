@@ -49,6 +49,7 @@ def test_policy_parse_only_raises_policy_error(data):
 
 
 @given(st.text(st.characters(blacklist_categories=("Cs",)), max_size=300))
+@settings(deadline=1000)  # writes a file per example; slow disks (Windows) exceed the default 200 ms
 def test_policy_toml_text_only_raises_policy_error(tmp_path_factory, text):
     f = tmp_path_factory.mktemp("p") / "policy.toml"
     f.write_text(text, encoding="utf-8")  # the Windows default (cp1252) cannot encode every character
