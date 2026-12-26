@@ -4,6 +4,9 @@
 
 - Launch or close Calculator, Books, Podcasts, Translate, Freeform, Voice Memos, FaceTime, Home, Stocks
   and Find My by their English or German names without querying the installed apps (#15).
+- Launch or close 30 Apple apps by the name they have in any of the 47 languages Apple ships, for example
+  "Réglages", "Ajustes" or "設定". The names come from Apple's own files (`scripts/app_names.py`); an installed app
+  with exactly that name goes first.
 
 ## 1.3.1 – 2026-12-03 · signed SBOM, cost comparison
 
