@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import asyncio
+import json
 
 import pytest
 
@@ -82,6 +83,63 @@ def test_resolve_app_known_names_and_bundle_ids(monkeypatch):
     ]:
         for name in names:
             assert asyncio.run(server.resolve_app(name)) == bundle_id
+
+
+def test_known_app_names_are_normalized():
+    assert all(server.app_key(name) == name for name in server.KNOWN_APPS)
+
+
+def test_apple_app_names_file():
+    data = json.loads(server.APPLE_APP_NAMES.read_text("utf-8"))
+    names = [name for app_names in data.values() for name in app_names]
+    assert len(names) > 900
+    assert len(names) == len(set(names))  # no name stands for two apps
+    assert not set(names) & set(server.KNOWN_APPS)
+    assert all(name and server.app_key(name) == name for name in names)
+    assert set(data) <= set(server.KNOWN_APPS.values())
+
+
+@pytest.mark.parametrize(
+    ("name", "bundle_id"),
+    [
+        ("Calculatrice", "com.apple.calculator"),
+        ("Calculadora", "com.apple.calculator"),
+        ("Dov’è", "com.apple.findmy"),
+        ("dov'è", "com.apple.findmy"),
+        ("Hvor\u00a0er", "com.apple.findmy"),
+        ("Reken\u00admachine", "com.apple.calculator"),
+        ("ΡΥΘΜΊΣΕΙΣ", "com.apple.Preferences"),
+        ("Настройки", "com.apple.Preferences"),
+        ("الإعدادات", "com.apple.Preferences"),
+        ("設定", "com.apple.Preferences"),
+        ("সেটিংস", "com.apple.Preferences"),
+        ("날씨", "com.apple.weather"),
+    ],
+)
+def test_resolve_app_in_other_languages_without_app_list(monkeypatch, name, bundle_id):
+    async def unavailable():
+        raise OSError("no cable")
+
+    monkeypatch.setattr(server, "installed_apps", unavailable)
+    assert asyncio.run(server.resolve_app(name)) == bundle_id
+
+
+def test_resolve_app_prefers_installed_app_over_foreign_apple_name(monkeypatch):
+    async def apps():
+        return {"Tempo": "com.example.tempo"}
+
+    monkeypatch.setattr(server, "installed_apps", apps)
+    assert asyncio.run(server.resolve_app("tempo")) == "com.example.tempo"
+    assert asyncio.run(server.resolve_app("Clima")) == "com.apple.weather"
+
+
+def test_missing_app_names_file_is_harmless(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "APPLE_APP_NAMES", tmp_path / "missing.json")
+    server.apple_apps.cache_clear()
+    try:
+        assert server.apple_apps() == {}
+    finally:
+        server.apple_apps.cache_clear()
 
 
 def test_resolve_app_unknown(monkeypatch):

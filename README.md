@@ -53,7 +53,7 @@ Screenshots come **scaled to iOS points**, so every pixel the model sees is a co
 <td width="50%" valign="top">
 
 ### 👆 Acts like a person
-Tap, double-tap, long-press, **tap by text**, swipe, scroll, **drag and drop**, **pinch-zoom**, type, paste, press Home and the volume buttons, answer **alerts and permission dialogs**, and **wait for text** to appear instead of guessing delays. It launches apps by name (`"Settings"`, `"Einstellungen"`), opens URLs and deep links, and runs **up to 50 steps in one call** with `iphone_batch`.
+Tap, double-tap, long-press, **tap by text**, swipe, scroll, **drag and drop**, **pinch-zoom**, type, paste, press Home and the volume buttons, answer **alerts and permission dialogs**, and **wait for text** to appear instead of guessing delays. It launches apps by name (`"Settings"`, `"Einstellungen"`, `"Réglages"`, `"設定"`: Apple's apps in all 47 languages Apple ships), opens URLs and deep links, and runs **up to 50 steps in one call** with `iphone_batch`.
 
 </td>
 </tr>
