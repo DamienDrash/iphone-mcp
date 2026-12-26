@@ -215,7 +215,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_setup.add_argument("--ipa", help="no Xcode: install this signed WebDriverAgent .ipa over USB")
     sub.add_parser("doctor", help="check Xcode, signing, iPhone and connection")
-    sub.add_parser("selftest", help="exercise the tools on the iPhone with harmless actions")
+    p_selftest = sub.add_parser("selftest", help="exercise the tools on the iPhone with harmless actions")
+    p_selftest.add_argument(
+        "--extended",
+        action="store_true",
+        help="also type into the Settings search, open example.com and close the browser again",
+    )
     sub.add_parser("start", help="start WebDriverAgent without an MCP client")
     sub.add_parser("stop", help="stop WebDriverAgent")
     p_unlock = sub.add_parser(
@@ -235,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "selftest":
         from .selftest import run as selftest
 
-        return selftest()
+        return selftest(extended=args.extended)
     if args.command == "start":
         return _start()
     if args.command == "stop":
