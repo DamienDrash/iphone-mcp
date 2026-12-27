@@ -385,7 +385,7 @@ corrections from native speakers are very welcome (`iphone_mcp/locales/<lang>.js
 | `uvx` | Use `iphone-mcp@latest` instead of `iphone-mcp` in your client's configuration, then restart the client. uv then looks for a new release at every start (needs internet). In Claude Code: `claude mcp remove iphone -s user`, then `claude mcp add iphone -s user -- uvx iphone-mcp@latest` |
 | `pip` | `pip install --upgrade iphone-mcp`, then restart the client |
 
-Prefer to update when you decide? Pin a version, for example `iphone-mcp@1.4.0`.
+Prefer to update when you decide? Pin a version, for example `iphone-mcp@1.5.0`.
 
 `uvx iphone-mcp@latest --version` shows the latest version. `iphone-mcp doctor` tells you when a newer one is
 available. For that it reads the public package page on PyPI; nothing about you or your iPhone is sent, and
