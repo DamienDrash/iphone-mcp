@@ -328,8 +328,18 @@ class Connection:
 
         def launch() -> None:
             log = open(wda_log, "a")
+            paths.clear_wda_run(udid)
             self._proc = subprocess.Popen(
-                ["xcodebuild", "test-without-building", "-xctestrun", runs[-1], "-destination", f"id={udid}"],
+                [
+                    "xcodebuild",
+                    "test-without-building",
+                    "-xctestrun",
+                    runs[-1],
+                    "-destination",
+                    f"id={udid}",
+                    "-derivedDataPath",
+                    str(paths.wda_run_dir(udid)),
+                ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
@@ -434,8 +444,10 @@ class Connection:
         if self._proc is not None:
             try:
                 self._proc.wait(5)
+                if udid := self.udid or paths.wda_config(self.udid).get("udid"):
+                    paths.clear_wda_run(udid)
             except subprocess.TimeoutExpired:
-                pass
+                pass  # still writing; the next start clears it
         self._proc = None
         paths.update_device_state(self.udid, wda_pid=None)
         return "WebDriverAgent stopped."

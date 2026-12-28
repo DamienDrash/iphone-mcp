@@ -69,6 +69,7 @@ def config(monkeypatch, tmp_path):
     monkeypatch.setattr(paths, "STATE_FILE", tmp_path / "state.json")
     monkeypatch.setattr(paths, "WDA_FILE", tmp_path / "wda.json")
     monkeypatch.setattr(paths, "LOG_DIR", tmp_path / "logs")
+    monkeypatch.setattr(paths, "WDA_RUNS", tmp_path / "TestRuns")
     monkeypatch.setattr(paths, "WDA_LOG", tmp_path / "logs" / "wda.log")
     monkeypatch.delenv("IPHONE_MCP_UDID", raising=False)
     monkeypatch.delenv("IPHONE_MCP_LAUNCHER", raising=False)

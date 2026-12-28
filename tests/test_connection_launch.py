@@ -514,6 +514,39 @@ def test_start_wda_gives_up_after_four_exits(xcodebuild, monkeypatch):
     assert "Testing failed: cable" in str(e.value)
 
 
+def test_start_wda_keeps_only_the_latest_test_results(xcodebuild, monkeypatch):
+    old = paths.wda_run_dir(UDID) / "Logs" / "Test" / "old.xcresult"
+    other = paths.wda_run_dir("OTHER-IPHONE") / "Logs"
+    old.mkdir(parents=True)
+    other.mkdir(parents=True)
+    never_connects(xcodebuild, monkeypatch)
+    with pytest.raises(WDAError, match="not ready"):
+        asyncio.run(xcodebuild.start_wda(timeout=0.05))
+    cmd = FakeProc.launched[0]
+    assert cmd[cmd.index("-derivedDataPath") + 1] == str(paths.wda_run_dir(UDID))
+    assert not old.exists() and other.exists()
+
+
+@pytest.mark.parametrize("exits", [True, False])
+def test_stop_wda_clears_the_test_results_once_xcodebuild_is_gone(xcodebuild, monkeypatch, exits):
+    results = paths.wda_run_dir(UDID)
+    results.mkdir(parents=True)
+    monkeypatch.setattr(connection.os, "killpg", lambda pid, sig: None, raising=False)
+
+    def wait(timeout=None):
+        if not exits:
+            raise subprocess.TimeoutExpired("xcodebuild", timeout)
+
+    xcodebuild._proc = SimpleNamespace(pid=77, poll=lambda: None, wait=wait)
+    assert asyncio.run(xcodebuild.stop_wda()) == "WebDriverAgent stopped."
+    assert results.exists() is not exits
+
+
+def test_wda_run_dir_is_always_one_folder_below_its_parent(isolated_paths):
+    for udid in (UDID, "..", "../../x", "/etc"):
+        assert paths.wda_run_dir(udid).resolve().parent == paths.WDA_RUNS.resolve()
+
+
 def test_start_wda_times_out(xcodebuild, monkeypatch):
     never_connects(xcodebuild, monkeypatch)
     with pytest.raises(WDAError, match="not ready after 0s"):
