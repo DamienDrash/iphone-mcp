@@ -1,0 +1,22 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+
+The favicon in the top left corner at the size named in the address (icon.html?180), so that
+site/dev/make-assets.sh can save it as a PNG. Headless Chrome has a smallest window, hence the fixed size.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iphone-mcp icon</title>
+<style>html, body { margin: 0; background: #0b1020; } img { display: block; }</style>
+</head>
+<body>
+<img id="icon" src="../root/favicon.svg" alt="" width="180" height="180">
+<script>
+  var size = parseInt(location.search.slice(1), 10) || 180;
+  document.getElementById("icon").width = document.getElementById("icon").height = size;
+</script>
+</body>
+</html>

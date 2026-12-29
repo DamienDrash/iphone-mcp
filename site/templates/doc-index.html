@@ -1,0 +1,25 @@
+<!--
+SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<div class="doc-layout">
+  <main id="main" class="doc">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="{{base}}">iphone-mcp</a></li>
+        <li aria-current="page">Documentation</li>
+      </ol>
+    </nav>
+    <div class="prose">
+      <h1>Documentation</h1>
+      <p>Everything here is made from the README and the <code>docs</code> folder of the
+      <a href="{{repo}}">repository</a>, for version {{version}}. New to iphone-mcp? Start with the
+      <a href="{{base}}docs/quick-start/">quick start</a>.</p>
+    </div>
+    <div class="doc-index">{{listing}}</div>
+  </main>
+  <nav id="doc-nav" class="doc-nav" aria-label="Documentation">
+    <p class="doc-nav-head"><a href="{{base}}docs/" aria-current="page">Documentation</a></p>
+    {{nav}}
+  </nav>
+</div>

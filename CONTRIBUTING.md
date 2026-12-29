@@ -18,6 +18,23 @@ uv run ruff check . && uv run ruff format --check .
 Try your changes against a real device with `uv run iphone-mcp doctor` and `uv run iphone-mcp start`,
 or drive the server from any MCP client with `uv --directory /path/to/iphone-mcp run iphone-mcp`.
 
+## Website
+
+The website at <https://damiendrash.github.io/iphone-mcp/> is built from this repository: the landing page
+is `site/pages/index.html`, the documentation pages are made from `README.md`, `docs/*.md`, `CHANGELOG.md`
+and `SKILL.md`. So a change to the README or the docs is a change to the website. Build and look at it with:
+
+```bash
+uv run site/build.py                                   # writes site/_build, needs nothing but uv
+mkdir -p /tmp/site && ln -sfn "$PWD/site/_build" /tmp/site/iphone-mcp
+python3 -m http.server 8000 --directory /tmp/site      # http://localhost:8000/iphone-mcp/
+```
+
+The build stops with a message when a README section or a docs file has no page yet, when a link or anchor
+leads nowhere, or when a command on the landing page is no longer in the README; which section goes on which
+page is the list `GROUPS` in `site/build.py`. The pull request check *Pages* runs the same build, and a push to
+`main` publishes it. The website is not part of the Python package.
+
 ## Coding style
 
 - Python follows [PEP 8](https://peps.python.org/pep-0008/) as implemented by the

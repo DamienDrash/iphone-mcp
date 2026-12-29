@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{head}}
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f5f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="{{base}}favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{{base}}favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="{{base}}apple-touch-icon.png">
+<link rel="stylesheet" href="{{css}}">
+<script src="{{js}}" defer></script>
+</head>
+<body class="{{body_class}}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="{{base}}"><span class="brand-dot" aria-hidden="true"></span>iphone-mcp</a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="{{base}}docs/quick-start/">Quick start</a></li>
+        <li><a href="{{base}}docs/">Docs</a></li>
+        <li class="wide"><a href="{{base}}docs/live-mirror/">Live mirror</a></li>
+        <li class="wide"><a href="{{base}}docs/comparison/">Comparison</a></li>
+        <li><a href="{{repo}}">GitHub</a></li>
+      </ul>
+    </nav>
+    {{menu_link}}
+  </div>
+</header>
+{{main}}
+<footer class="foot">
+  <div class="foot-in">
+    <div>
+      <p class="foot-brand">iphone-mcp <span>{{version}}</span></p>
+      <p>Free and open source under <a href="{{base}}docs/licensing/">GPL-3.0-or-later</a>. Built by Damien Frigewski.</p>
+      <p class="fine">Not affiliated with Apple. iPhone, iOS and Xcode are trademarks of Apple Inc.<br>This site sets no cookies and loads nothing from other servers.</p>
+    </div>
+    <nav aria-label="Project">
+      <ul>
+        <li><a href="{{repo}}">GitHub</a></li>
+        <li><a href="{{pypi}}">PyPI</a></li>
+        <li><a href="{{sponsor}}">Sponsor</a></li>
+        <li><a href="{{repo}}/issues">Issues</a></li>
+        <li><a href="{{repo}}/blob/main/SECURITY.md">Report a vulnerability</a></li>
+        <li><a href="{{base}}docs/changelog/">Changelog</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

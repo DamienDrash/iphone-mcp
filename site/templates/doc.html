@@ -1,0 +1,26 @@
+<!--
+SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<div class="doc-layout">
+  <main id="main" class="doc">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="{{base}}">iphone-mcp</a></li>
+        <li><a href="{{base}}docs/">Documentation</a></li>
+        <li aria-current="page">{{crumb}}</li>
+      </ol>
+    </nav>
+    <article class="prose">
+      <h1>{{h1}}</h1>
+      {{toc}}
+      {{body}}
+    </article>
+    <p class="doc-meta">Made from {{sources}} in the repository. Last changed <time datetime="{{modified}}">{{modified}}</time>.</p>
+    <nav class="pager" aria-label="Previous and next page">{{pager}}</nav>
+  </main>
+  <nav id="doc-nav" class="doc-nav" aria-label="Documentation">
+    <p class="doc-nav-head"><a href="{{base}}docs/">Documentation</a></p>
+    {{nav}}
+  </nav>
+</div>

@@ -60,6 +60,9 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "iphone_mcp/__init__.py"
 
+[tool.hatch.build.targets.sdist]
+exclude = ["/site"]  # the project website (GitHub Pages) is not part of the package
+
 [tool.hatch.build.targets.wheel]
 packages = ["iphone_mcp"]
 

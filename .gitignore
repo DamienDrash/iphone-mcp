@@ -17,3 +17,6 @@ coverage.xml
 
 # Hypothesis example database (must not end up in the sdist)
 .hypothesis/
+
+# the built website (uv run site/build.py)
+/site/_build/
