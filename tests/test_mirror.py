@@ -445,7 +445,6 @@ def test_page_script_gets_its_texts():
         assert json.loads((await browser.request("GET", "/agent"))[2]) == {
             "paused": False,
             "activity": None,
-            "awake": True,
         }
 
     with_front(check, product="iPhone16,2")
@@ -546,55 +545,7 @@ def test_window_saves_pictures_and_recordings_in_downloads(monkeypatch, tmp_path
     with_front(check)
 
 
-# ---------------------------------------------------------------- keep awake, frames, page
-def test_keep_awake_switch_holds_and_releases_the_iphone(monkeypatch):
-    monkeypatch.setattr(mirror, "KEEP_AWAKE_INTERVAL", 0.01)
-    log = []
-
-    class Assertions:
-        def __init__(self, rsd):
-            if not log:
-                log.append("failed")
-                raise OSError("first attempt fails")
-
-        async def __aenter__(self):
-            log.append("open")
-            return self
-
-        async def __aexit__(self, *_):
-            log.append("closed")
-
-        @contextlib.asynccontextmanager
-        async def create_power_assertion(self, kind, name, timeout):
-            log.append(kind)
-            yield
-
-    monkeypatch.setattr(mirror, "PowerAssertionService", Assertions)
-
-    async def until(condition):
-        for _ in range(300):
-            if condition():
-                return
-            await asyncio.sleep(0.01)
-        pytest.fail(str(log))
-
-    async def check(front, browser, up):
-        await browser.sign_in()
-        task = asyncio.create_task(front.hold_awake(None))
-        await until(lambda: log.count("PreventUserIdleSystemSleep") > 2)  # on from the start, and renewed
-        await browser.request("POST", "/awake/off")
-        await until(lambda: log[-1] == "closed")
-        assert json.loads((await browser.request("GET", "/agent"))[2])["awake"] is False
-        count = len(log)
-        await asyncio.sleep(0.05)
-        assert len(log) == count
-        await browser.request("POST", "/awake/on")
-        await until(lambda: log.count("open") == 2)
-        task.cancel()
-
-    with_front(check, view_only=True)
-
-
+# ---------------------------------------------------------------- frames, page
 def test_frames_fit_their_screens():
     for product, screens in mirror_frames.SCREENS.items():
         for frame in mirror_frames.frames(product):

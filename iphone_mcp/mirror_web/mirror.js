@@ -17,7 +17,6 @@
         record: '<circle cx="12" cy="12" r="8"/><circle class="fill" cx="12" cy="12" r="3.5"/>',
         sound: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
         clipboard: '<rect x="5" y="5" width="14" height="16" rx="3"/><path d="M9 5a3 3 0 0 1 6 0"/><path d="M9 11h6M9 15h4"/>',
-        awake: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
         more: '<circle class="fill" cx="5.5" cy="12" r="1.6"/><circle class="fill" cx="12" cy="12" r="1.6"/><circle class="fill" cx="18.5" cy="12" r="1.6"/>',
     };
     const $ = (id) => document.getElementById(id);
@@ -151,7 +150,6 @@
         }
     }
 
-    let awakeOn = false;
     let notice = 0;  // until when the capsule shows a message instead
     let paused = false;
     let seen = null;  // number of the last activity shown
@@ -170,7 +168,6 @@
 
     function show(state) {
         paused = state.paused;
-        awakeOn = state.awake;
         const last = state.activity;
         const age = last ? Math.max(0, Date.now() / 1000 - last.time) : Infinity;
         document.body.classList.toggle('paused', paused);
@@ -277,8 +274,6 @@
     tool('screenshot', () => press('screenshot'));
     const recordTool = tool('record', record);
     const soundTool = tool('sound', () => press('sound-toggle'));
-    const awakeTool = tool('awake', () => request(awakeOn ? '/awake/off' : '/awake/on', {method: 'POST'}, true).catch(lost));
-    awakeTool.setAttribute('aria-pressed', 'false');
     if (!VIEW_ONLY) {
         $('clipboard-text').placeholder = '';
         $('clipboard-text').setAttribute('aria-label', TEXT.clipboard);
@@ -331,8 +326,6 @@
     function refresh() {
         recordTool.classList.toggle('on', !!recorder);
         soundTool.classList.toggle('on', audioActive);
-        awakeTool.classList.toggle('on', awakeOn);
-        awakeTool.setAttribute('aria-pressed', String(awakeOn));
         const heat = $('temperature');
         facts.textContent = [$('fps').textContent, heat.classList.contains('hidden') ? '' : heat.textContent.trim(),
             VIEW_ONLY ? TEXT.view_only : ''].filter(Boolean).join(' · ');

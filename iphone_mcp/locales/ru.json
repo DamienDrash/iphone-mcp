@@ -151,6 +151,5 @@
  "mirror.page.close": "Закрыть",
  "mirror.page.paused_short": "Агент на паузе",
  "mirror.page.no_codec": "Этот браузер не может воспроизвести видео с iPhone (HEVC).",
- "mirror.page.saved": "Сохранено в «Загрузках»",
- "mirror.page.awake": "Не давать iPhone блокироваться"
+ "mirror.page.saved": "Сохранено в «Загрузках»"
 }

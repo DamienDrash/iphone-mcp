@@ -259,8 +259,7 @@ agent does, and a tool bar that goes away when you do not use it. Drag the frame
   your computer could get around it, so keep your client's approvals on.
 - **Take over:** click, drag and type as on the phone; the side buttons, sound, clipboard, screenshots and
   recording are there as well. The agent does not have to be running.
-- **Keep awake:** while this switch in the tool bar is on, the iPhone does not lock itself. It is on from the start,
-  because a locked iPhone sends no picture, and ends with the mirror.
+- **Stays awake:** the iPhone does not lock itself while the mirror is open. Close the mirror and it locks as usual.
 - **Recordings** are made of the mirrored picture, with sound if you switched it on, so keep the mirror visible.
 - **Cable or Wi-Fi:** after pairing over the cable once, it also works without it on the same network.
 

@@ -151,6 +151,5 @@
  "mirror.page.close": "Затваряне",
  "mirror.page.paused_short": "Агентът е на пауза",
  "mirror.page.no_codec": "Този браузър не може да възпроизведе видеото от iPhone (HEVC).",
- "mirror.page.saved": "Записано в „Изтегляния“",
- "mirror.page.awake": "iPhone да не се заключва"
+ "mirror.page.saved": "Записано в „Изтегляния“"
 }

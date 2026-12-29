@@ -151,6 +151,5 @@
  "mirror.page.close": "बंद करें",
  "mirror.page.paused_short": "एजेंट रुका हुआ है",
  "mirror.page.no_codec": "यह ब्राउज़र iPhone का वीडियो (HEVC) नहीं चला सकता।",
- "mirror.page.saved": "डाउनलोड में सहेजा गया",
- "mirror.page.awake": "iPhone को जगाए रखें"
+ "mirror.page.saved": "डाउनलोड में सहेजा गया"
 }

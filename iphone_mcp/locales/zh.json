@@ -151,6 +151,5 @@
  "mirror.page.close": "关闭",
  "mirror.page.paused_short": "代理已暂停",
  "mirror.page.no_codec": "此浏览器无法播放 iPhone 的视频 (HEVC)。",
- "mirror.page.saved": "已存到“下载”",
- "mirror.page.awake": "保持 iPhone 唤醒"
+ "mirror.page.saved": "已存到“下载”"
 }

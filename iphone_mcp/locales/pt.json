@@ -151,6 +151,5 @@
  "mirror.page.close": "Fechar",
  "mirror.page.paused_short": "Agente em pausa",
  "mirror.page.no_codec": "Este navegador não consegue reproduzir o vídeo do iPhone (HEVC).",
- "mirror.page.saved": "Salvo em Downloads",
- "mirror.page.awake": "Manter o iPhone ativo"
+ "mirror.page.saved": "Salvo em Downloads"
 }

@@ -36,8 +36,6 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from pymobiledevice3.services.power_assertion import PowerAssertionService
-
 from . import mirror_state, mirror_window
 from .i18n import t
 from .mirror_frames import frames
@@ -49,7 +47,6 @@ INPUT_LIMIT = 64 * 1024
 BODY_LIMIT = 32 * 1024 * 1024  # an image for the iPhone's clipboard
 SAVE_LIMIT = 900 * 1024 * 1024  # a recording of about ten minutes
 IDLE_TIMEOUT = 60
-KEEP_AWAKE_INTERVAL = 20  # seconds
 
 # What the mirror needs from ScreenStreamServer. Anything else (/debug, /conditions, new paths) is refused.
 VIEW_ROUTES = frozenset(
@@ -82,7 +79,7 @@ CONTROL_ROUTES = INPUT_ROUTES | {
 OWN_FILES = {"/iphone-mcp.css": ("mirror.css", "text/css"), "/iphone-mcp.js": ("mirror.js", "text/javascript")}
 PAGE_TEXTS = tuple(
     "agent pause resume paused paused_short idle view_only lost home rotate screenshot record sound clipboard "
-    "clipboard_send clipboard_get more size on_top appearance restart close no_codec saved awake".split()
+    "clipboard_send clipboard_get more size on_top appearance restart close no_codec saved".split()
 )
 
 SECURITY_HEADERS = {
@@ -187,8 +184,6 @@ class MirrorFront:
         self.udid = udid
         self.product = product
         self.view_only = view_only
-        self.awake = True  # a locked iPhone sends no picture
-        self._awake_changed = asyncio.Event()
         self.window: asyncio.StreamWriter | None = None  # takes commands for the floating window
         self.key = secrets.token_urlsafe(32)
         self.port = 0
@@ -303,16 +298,12 @@ class MirrorFront:
                 values = {"VIEW_ONLY": self.view_only, "TEXT": texts, "FRAMES": frames(self.product)}
                 body = "".join(f"const {k} = {json.dumps(v)};\n" for k, v in values.items()).encode() + body
             return response("200 OK", body, content_type, keep=True)
-        if route in (("POST", "/awake/on"), ("POST", "/awake/off")):
-            self.keep_awake(request.path == "/awake/on")
-            return response("200 OK", keep=True)
         if route == ("POST", "/window") and self.window is not None:
             return response("200 OK" if self._window_command(request.body) else "400 Bad Request", keep=True)
         if route in (("POST", "/agent/pause"), ("POST", "/agent/resume")):
             mirror_state.set_paused(self.udid, request.path == "/agent/pause")
         if request.path == "/agent" or route[1].startswith("/agent/") and request.method == "POST":
             state = {"paused": mirror_state.paused(self.udid), "activity": mirror_state.activity(self.udid)}
-            state["awake"] = self.awake
             return response("200 OK", json.dumps(state).encode(), "application/json", keep=True)
         if route not in self._routes:
             allowed = VIEW_ROUTES | CONTROL_ROUTES
@@ -343,30 +334,6 @@ class MirrorFront:
             target.unlink(missing_ok=True)  # Windows deletes only closed files
             raise
         return True
-
-    def keep_awake(self, on: bool) -> None:
-        self.awake = on
-        self._awake_changed.set()
-
-    async def hold_awake(self, rsd: Any) -> None:
-        """Keep the iPhone from locking while the switch is on. iOS ends such an assertion as soon as the
-        connection that asked for it closes. Runs in place of ScreenStreamServer's own loop, which has no switch."""
-        while True:
-            self._awake_changed.clear()
-            if not self.awake:
-                await self._awake_changed.wait()
-                continue
-            try:
-                async with PowerAssertionService(rsd) as service:
-                    while self.awake:
-                        async with service.create_power_assertion(
-                            "PreventUserIdleSystemSleep", "iphone-mcp.mirror", 3 * KEEP_AWAKE_INTERVAL
-                        ):
-                            with contextlib.suppress(TimeoutError):
-                                await asyncio.wait_for(self._awake_changed.wait(), KEEP_AWAKE_INTERVAL)
-                            self._awake_changed.clear()
-            except Exception:  # whatever it was: the picture goes on, and the next attempt may work
-                await asyncio.sleep(1)
 
     def _window_command(self, body: bytes) -> bool:
         """Pass on a new size, "keep on top" or "close" from the page to the window, and nothing else."""
@@ -559,7 +526,6 @@ async def mirror(udid: str | None, port: int, view_only: bool, show: str) -> Non
         upstream_port = free_port()
         upstream: Any = ScreenStreamServer(rsd, http_port=upstream_port, password=password, audio_default_on=False)
         front = MirrorFront(udid, upstream_port, password, view_only=view_only, product=rsd.product_type)
-        upstream._keep_awake_loop = lambda: front.hold_awake(rsd)
         stream = asyncio.create_task(upstream.serve())  # ends on Ctrl+C, SIGTERM or when the iPhone disconnects
         window = closing = None
         try:

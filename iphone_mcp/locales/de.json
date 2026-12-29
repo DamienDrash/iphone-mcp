@@ -151,6 +151,5 @@
  "mirror.page.close": "Schließen",
  "mirror.page.paused_short": "Agent pausiert",
  "mirror.page.no_codec": "Dieser Browser kann das Video des iPhones nicht abspielen (HEVC).",
- "mirror.page.saved": "In Downloads gespeichert",
- "mirror.page.awake": "iPhone wach halten"
+ "mirror.page.saved": "In Downloads gespeichert"
 }
