@@ -89,7 +89,7 @@ On Linux and Windows, WebDriverAgent starts **without Xcode** through pymobilede
 <td valign="top" colspan="2">
 
 ### 🪞 Watch live and take over
-`iphone-mcp mirror` shows your **iPhone live as a floating device on your desktop**, in the frame of your model. You see what the agent does and where it taps, **pause it with one click**, and carry on yourself with mouse and keyboard. Needs iOS 27; works in the EU too ([more](#-live-mirror)).
+`iphone-mcp mirror` shows your **iPhone live as a floating device on your desktop**, in the frame of your model. You see what the agent does and where it taps, **pause it with one click**, and carry on yourself with mouse and keyboard. From version 1.6.0, needs iOS 27; works in the EU too ([more](#-live-mirror)).
 
 </td>
 </tr>
@@ -228,7 +228,8 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 ## 🎓 Guide for agents (SKILL.md)
 
 iphone-mcp brings a guide that teaches an AI agent how to work with an iPhone: which tool fits which job, when to ask
-you first, what to do when something fails, and typical use cases.
+you first, what to do when something fails, how the [live mirror](#-live-mirror) and its pause button work, and typical
+use cases. It comes with version 1.6.0.
 
 - **Automatic:** every client gets a short version when it connects. Clients that support
   [skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) also find the full guide by themselves.
@@ -248,7 +249,7 @@ iphone-mcp mirror --browser     # in a browser tab instead
 iphone-mcp mirror --view-only   # watch only: no touch, no keys
 ```
 
-There is no window around it, only the iPhone in the shape of your model, a capsule above it that says what the
+The mirror comes with version 1.6.0. There is no window around it, only the iPhone in the shape of your model, a capsule above it that says what the
 agent does, and a tool bar that goes away when you do not use it. Drag the frame or the capsule to move it.
 
 - **Watch the agent:** the edge of the iPhone glows green while it works and orange while it is paused. The
@@ -382,6 +383,10 @@ IPHONE_MCP_WDA_URL=http://<iphone-ip>:8100 uvx iphone-mcp
 | Setup | Status |
 |---|---|
 | macOS 27 + Xcode 27 · iPhone 15 Pro Max, iOS 26.6 · cable and Wi-Fi | ✅ full test incl. `iphone-mcp selftest` |
+| macOS 27 + Xcode 27 · iPhone 15 Pro Max, iOS 27.3 | ✅ `selftest --extended` |
+| [Live mirror](#-live-mirror) on macOS 27 · iPhone 15 Pro Max, iOS 27.3 · cable and Wi-Fi | ✅ |
+| Live mirror on Linux (Ubuntu VM) | ⚠️ window and video decoding tested, but not yet with an iPhone |
+| Live mirror on Windows, and with other iPhone models | ⚠️ not tested yet – CI covers Windows without a device |
 | Starting WebDriverAgent without Xcode (pymobiledevice3, root-free tunnel) · over USB and over Wi-Fi sync | ✅ `selftest` passed over USB |
 | Linux (Ubuntu 26.04 VM) driving the iPhone over Wi-Fi with `IPHONE_MCP_WDA_URL` · `setup --prebuilt` on Linux | ✅ |
 | RemotePairing Wi-Fi without a Mac (`IPHONE_MCP_MODE=wifi`) | ⚠️ not tested yet |

@@ -9,9 +9,8 @@
   where it taps, can pause it with one click, and can take over with mouse and keyboard; `--view-only` only watches.
   While paused, every tool refuses. Sound, clipboard, screenshots and recording are in its tool bar. The iPhone
   does not lock itself while the mirror is open. It does not use Apple's iPhone Mirroring and also works in the EU.
-
 - A guide for AI agents (`SKILL.md`): which tool fits which job, when to ask the user, what to do when something fails,
-  and use cases. Clients that support skills over MCP find it by themselves; `iphone-mcp skill ~/.claude/skills`
+  how the live mirror and its pause button work, and use cases. Clients that support skills over MCP find it by themselves; `iphone-mcp skill ~/.claude/skills`
   installs it for others.
 
 ### Changed
