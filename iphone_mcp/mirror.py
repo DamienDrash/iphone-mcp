@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""`iphone-mcp mirror`: the live iPhone screen in a browser, with control and a pause button for the agent.
+"""`iphone-mcp mirror`: the live iPhone screen as a floating iPhone, with control and a pause button.
 
 The picture, sound and input come from pymobiledevice3's ScreenStreamServer, which uses the CoreDevice display
 and input services of iOS 27, the ones behind Xcode's Device Hub. Nothing on the Mac or iPhone is patched, and
@@ -28,25 +28,30 @@ import secrets
 import signal
 import socket
 import sys
+import time
 import urllib.parse
 import webbrowser
+from collections.abc import AsyncIterator
 from importlib import resources
+from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import mirror_state
+from . import mirror_state, mirror_window
 from .i18n import t
+from .mirror_frames import frames
 
 DEFAULT_PORT = 8770
 MIN_IOS = 27
 HEADER_LIMIT = 16 * 1024
 INPUT_LIMIT = 64 * 1024
 BODY_LIMIT = 32 * 1024 * 1024  # an image for the iPhone's clipboard
+SAVE_LIMIT = 900 * 1024 * 1024  # a recording of about ten minutes
 IDLE_TIMEOUT = 60
+KEEP_AWAKE_INTERVAL = 10  # seconds; iOS Auto-Lock is at least 30 s
 
 # What the mirror needs from ScreenStreamServer. Anything else (/debug, /conditions, new paths) is refused.
 VIEW_ROUTES = frozenset(
     {
-        ("GET", "/viewer.css"),
         ("GET", "/viewer.js"),
         ("GET", "/logo.png"),
         ("GET", "/favicon.ico"),
@@ -56,13 +61,11 @@ VIEW_ROUTES = frozenset(
         ("GET", "/temperature"),
         ("GET", "/style"),
         ("GET", "/accessibility"),
-        ("GET", "/record"),
-        ("POST", "/record/start"),
-        ("POST", "/record/stop"),
         ("POST", "/restart"),
         ("POST", "/pli"),
     }
 )
+AWAKE_KEY = [0x73]  # F24 on a keyboard
 INPUT_ROUTES = frozenset({("POST", "/touch"), ("POST", "/key"), ("POST", "/button")})
 CONTROL_ROUTES = INPUT_ROUTES | {
     ("POST", "/rotate"),
@@ -76,7 +79,10 @@ CONTROL_ROUTES = INPUT_ROUTES | {
     ("POST", "/clipboard/image"),
 }
 OWN_FILES = {"/iphone-mcp.css": ("mirror.css", "text/css"), "/iphone-mcp.js": ("mirror.js", "text/javascript")}
-PAGE_TEXTS = ("agent", "pause", "resume", "paused", "idle", "view_only", "lost")
+PAGE_TEXTS = tuple(
+    "agent pause resume paused paused_short idle view_only lost home rotate screenshot record sound clipboard "
+    "clipboard_send clipboard_get more size on_top appearance restart close no_codec saved awake".split()
+)
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; "
@@ -131,7 +137,8 @@ async def read_request(reader: asyncio.StreamReader) -> Request | None:
     length = headers.get("content-length", "0")
     if "transfer-encoding" in headers or not (length.isascii() and length.isdigit() and len(length) < 10):
         raise BadRequest("400 Bad Request")
-    if int(length) > (BODY_LIMIT if path == "/clipboard/image" else INPUT_LIMIT):
+    limit = {"/clipboard/image": BODY_LIMIT, "/save": SAVE_LIMIT}.get(path, INPUT_LIMIT)
+    if int(length) > limit:
         raise BadRequest("413 Content Too Large")
     # The body is read only after the request has been let in, see MirrorFront._serve
     return Request(parts[0], path, query, headers, b"")
@@ -155,9 +162,10 @@ def web_file(name: str) -> bytes:
 
 
 def page(viewer: bytes) -> bytes:
-    """pymobiledevice3's viewer page with our title and the agent bar."""
+    """pymobiledevice3's viewer page with our title, looks and controls."""
     html = viewer.decode("utf-8")
     html = html.replace("<title>pymobiledevice3 screen</title>", "<title>iPhone · iphone-mcp</title>", 1)
+    html = html.replace('<link rel="stylesheet" href="/viewer.css">', "", 1)
     ours = '<link rel="stylesheet" href="/iphone-mcp.css"><script src="/iphone-mcp.js"></script>'
     before, end, after = html.rpartition("</body>")
     return (before + ours + end + after if end else html + ours).encode()
@@ -166,9 +174,20 @@ def page(viewer: bytes) -> bytes:
 class MirrorFront:
     """The web server the browser sees (see the module docstring)."""
 
-    def __init__(self, udid: str | None, upstream_port: int, password: str, *, view_only: bool = False) -> None:
+    def __init__(
+        self,
+        udid: str | None,
+        upstream_port: int,
+        password: str,
+        *,
+        view_only: bool = False,
+        product: str | None = None,
+    ) -> None:
         self.udid = udid
+        self.product = product
         self.view_only = view_only
+        self._awake: asyncio.Task | None = None
+        self.window: asyncio.StreamWriter | None = None  # takes commands for the floating window
         self.key = secrets.token_urlsafe(32)
         self.port = 0
         self._cookie = secrets.token_urlsafe(32)
@@ -192,6 +211,7 @@ class MirrorFront:
     async def stop(self) -> None:
         if self._server is not None:
             self._server.close()
+        self.keep_awake(False)
         for task in list(self._tasks):
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
@@ -222,6 +242,11 @@ class MirrorFront:
                 await writer.drain()
                 return False
             length = int(request.headers.get("content-length", "0"))
+            if (request.method, request.path) == ("POST", "/save") and self.window is not None:
+                saved = await self._save(request.query, length, reader)
+                writer.write(response("200 OK" if saved else "400 Bad Request"))
+                await writer.drain()
+                return False
             body = await asyncio.wait_for(reader.readexactly(length), IDLE_TIMEOUT)
         except BadRequest as e:
             writer.write(response(e.status))
@@ -274,12 +299,19 @@ class MirrorFront:
             body = web_file(name)
             if name.endswith(".js"):
                 texts = {k: t(f"mirror.page.{k}") for k in PAGE_TEXTS}
-                body = f"const VIEW_ONLY = {json.dumps(self.view_only)}, TEXT = {json.dumps(texts)};\n".encode() + body
+                values = {"VIEW_ONLY": self.view_only, "TEXT": texts, "FRAMES": frames(self.product)}
+                body = "".join(f"const {k} = {json.dumps(v)};\n" for k, v in values.items()).encode() + body
             return response("200 OK", body, content_type, keep=True)
+        if route in (("POST", "/awake/on"), ("POST", "/awake/off")):
+            self.keep_awake(request.path == "/awake/on")
+            return response("200 OK", keep=True)
+        if route == ("POST", "/window") and self.window is not None:
+            return response("200 OK" if self._window_command(request.body) else "400 Bad Request", keep=True)
         if route in (("POST", "/agent/pause"), ("POST", "/agent/resume")):
             mirror_state.set_paused(self.udid, request.path == "/agent/pause")
         if request.path == "/agent" or route[1].startswith("/agent/") and request.method == "POST":
             state = {"paused": mirror_state.paused(self.udid), "activity": mirror_state.activity(self.udid)}
+            state["awake"] = self._awake is not None
             return response("200 OK", json.dumps(state).encode(), "application/json", keep=True)
         if route not in self._routes:
             allowed = VIEW_ROUTES | CONTROL_ROUTES
@@ -288,6 +320,56 @@ class MirrorFront:
             await self._send_input(request)
             return response("200 OK", b"ok", keep=True)
         return None
+
+    async def _save(self, kind: str, length: int, reader: asyncio.StreamReader) -> bool:
+        """Put a screenshot or recording from the floating window into Downloads; a browser does that itself.
+        The page chooses only what kind of file it is, never its name or place."""
+        if kind not in ("png", "mp4", "webm"):
+            return False
+        folder = Path.home() / "Downloads"
+        name = time.strftime(f"iPhone %Y-%m-%d %H.%M.%S.{kind}")
+        target = (folder if folder.is_dir() else Path.home()) / name
+        with target.open("xb") as file:
+            try:
+                while length:
+                    chunk = await asyncio.wait_for(reader.read(min(length, 1 << 20)), IDLE_TIMEOUT)
+                    if not chunk:
+                        raise asyncio.IncompleteReadError(b"", length)
+                    file.write(chunk)
+                    length -= len(chunk)
+            except BaseException:
+                target.unlink(missing_ok=True)
+                raise
+        return True
+
+    def keep_awake(self, on: bool) -> None:
+        if self._awake is not None:
+            self._awake.cancel()
+        self._awake = asyncio.create_task(self._stay_awake()) if on else None
+
+    async def _stay_awake(self) -> None:
+        """Reset the iPhone's idle timer again and again, with a key that does nothing there."""
+        while True:
+            for keys in (AWAKE_KEY, []):
+                with contextlib.suppress(ConnectionRefusedError):
+                    body = json.dumps({"usages": keys}).encode()
+                    await self._send_input(Request("POST", "/key", "", {}, body))
+            await asyncio.sleep(KEEP_AWAKE_INTERVAL)
+
+    def _window_command(self, body: bytes) -> bool:
+        """Pass on a new size, "keep on top" or "close" from the page to the window, and nothing else."""
+        try:
+            command = json.loads(body)
+        except ValueError:
+            return False
+        match command:
+            case (
+                {"size": [int() | float(), int() | float()]} | {"on_top": bool()} | {"close": True} | {"drag": True}
+            ) if len(command) == 1:
+                assert self.window is not None
+                self.window.write(json.dumps(command).encode() + b"\n")
+                return True
+        return False
 
     # ---------- ScreenStreamServer side ----------
     def _head(self, method: str, target: str, body: bytes = b"", content_type: str = "", keep: bool = False) -> bytes:
@@ -397,15 +479,65 @@ def explain(error: BaseException) -> str:
     return t("mirror.failed", error=str(error) or type(error).__name__)
 
 
-async def mirror(udid: str | None, port: int, view_only: bool, open_browser: bool) -> None:
+async def wifi_provider(udid: str | None) -> Any:
+    """The way to the iPhone over the local network, encrypted with the keys from pairing over the cable."""
+    from pymobiledevice3.lockdown import create_using_mobdev2
+    from pymobiledevice3.remote.tunnel_service import CoreDeviceTunnelProxy
+    from pymobiledevice3.remote.userspace_tunnel import TunnelProvider
+
+    lockdown = await create_using_mobdev2(udid=udid)
+    try:
+        return TunnelProvider(await CoreDeviceTunnelProxy.create(lockdown), lockdown)
+    except BaseException:
+        await lockdown.close()
+        raise
+
+
+@contextlib.asynccontextmanager
+async def tunnel(udid: str | None) -> AsyncIterator[Any]:
+    """The developer tunnel: over the cable or Apple's Wi-Fi sync, else straight over the local network."""
+    from pymobiledevice3.exceptions import ConnectionFailedToUsbmuxdError, DeviceNotFoundError, NoDeviceConnectedError
+    from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel
+
+    connection: Any = UserspaceRsdTunnel(serial=udid)
+    try:
+        rsd = await connection.aopen()
+    except (ConnectionFailedToUsbmuxdError, DeviceNotFoundError, NoDeviceConnectedError):
+        connection = UserspaceRsdTunnel(serial=udid, provider_factory=lambda: wifi_provider(udid))
+        rsd = await connection.aopen()
+    try:
+        yield rsd
+    finally:
+        await connection.aclose()
+
+
+async def open_window(url: str) -> asyncio.subprocess.Process:
+    window = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "iphone_mcp.mirror_window", stdin=asyncio.subprocess.PIPE
+    )
+    assert window.stdin is not None
+    window.stdin.write(url.encode() + b"\n")
+    return window
+
+
+async def window_closed(window: asyncio.subprocess.Process, front: MirrorFront, stream: asyncio.Task) -> None:
+    """Closing the window ends the mirror. One that could not open, or crashed, is replaced by the browser."""
+    failed = await window.wait()
+    front.window = None
+    if failed and not stream.done():
+        webbrowser.open(front.url)
+    else:
+        stream.cancel()
+
+
+async def mirror(udid: str | None, port: int, view_only: bool, show: str) -> None:
     from pymobiledevice3.exceptions import AlreadyMountedError
     from pymobiledevice3.remote.core_device.screen_stream import ScreenStreamServer
-    from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel
     from pymobiledevice3.services.mobile_image_mounter import auto_mount
 
     if pid := mirror_state.mirror_pid(udid):
         raise MirrorError(t("mirror.already_open", pid=pid))
-    async with UserspaceRsdTunnel(serial=udid) as rsd:
+    async with tunnel(udid) as rsd:
         version = str(rsd.product_version)
         if int(version.split(".")[0]) < MIN_IOS:
             raise MirrorError(t("mirror.needs_ios", minimum=MIN_IOS, version=version))
@@ -415,7 +547,8 @@ async def mirror(udid: str | None, port: int, view_only: bool, open_browser: boo
         upstream_port = free_port()
         upstream: Any = ScreenStreamServer(rsd, http_port=upstream_port, password=password, audio_default_on=False)
         stream = asyncio.create_task(upstream.serve())  # ends on Ctrl+C, SIGTERM or when the iPhone disconnects
-        front = MirrorFront(udid, upstream_port, password, view_only=view_only)
+        front = MirrorFront(udid, upstream_port, password, view_only=view_only, product=rsd.product_type)
+        window = closing = None
         try:
             await wait_until_listening(upstream_port, stream)
             try:
@@ -428,11 +561,24 @@ async def mirror(udid: str | None, port: int, view_only: bool, open_browser: boo
                 # closing the terminal window must end the pause, too
                 asyncio.get_running_loop().add_signal_handler(hangup, stream.cancel)
             print(t("mirror.open", url=front.url), flush=True)
-            if open_browser:
+            if show == "window" and mirror_window.available():
+                window = await open_window(front.url)
+                front.window = window.stdin
+                closing = asyncio.create_task(window_closed(window, front, stream))
+            elif show != "none":
                 webbrowser.open(front.url)
             with contextlib.suppress(asyncio.CancelledError):
                 await stream
         finally:
+            if window is not None and window.returncode is None:
+                assert window.stdin is not None
+                window.stdin.close()  # tells it to close
+                try:
+                    await asyncio.wait_for(window.wait(), 5)
+                except TimeoutError:
+                    window.kill()
+            if closing is not None:
+                closing.cancel()
             await front.stop()
             mirror_state.closed(udid)
             if not stream.done():
@@ -440,12 +586,12 @@ async def mirror(udid: str | None, port: int, view_only: bool, open_browser: boo
             await asyncio.gather(stream, return_exceptions=True)
 
 
-def run(udid: str | None = None, port: int = DEFAULT_PORT, view_only: bool = False, open_browser: bool = True) -> int:
+def run(udid: str | None = None, port: int = DEFAULT_PORT, view_only: bool = False, show: str = "window") -> int:
     from .connection import Connection
 
     print(t("mirror.starting"), flush=True)
     try:
-        asyncio.run(mirror(udid or Connection().udid, port, view_only, open_browser))
+        asyncio.run(mirror(udid or Connection().udid, port, view_only, show))
     except KeyboardInterrupt:
         pass
     except MirrorError as e:

@@ -89,7 +89,7 @@ On Linux and Windows, WebDriverAgent starts **without Xcode** through pymobilede
 <td valign="top" colspan="2">
 
 ### 🪞 Watch live and take over
-`iphone-mcp mirror` shows the **live iPhone screen in your browser**. You see what the agent does and where it taps, **pause it with one click**, and carry on yourself with mouse and keyboard. Needs iOS 27; works in the EU too ([more](#-live-mirror)).
+`iphone-mcp mirror` shows your **iPhone live as a floating device on your desktop**, in the frame of your model. You see what the agent does and where it taps, **pause it with one click**, and carry on yourself with mouse and keyboard. Needs iOS 27; works in the EU too ([more](#-live-mirror)).
 
 </td>
 </tr>
@@ -228,19 +228,31 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 ## 🪞 Live mirror
 
 ```bash
-iphone-mcp mirror               # opens the iPhone screen in your browser
+iphone-mcp mirror               # the iPhone floats on your desktop
+iphone-mcp mirror --browser     # in a browser tab instead
 iphone-mcp mirror --view-only   # watch only: no touch, no keys
 ```
 
-- **Watch the agent:** the bar at the top names the tool it is using, and a dot shows where it taps.
+There is no window around it, only the iPhone in the shape of your model, a capsule above it that says what the
+agent does, and a tool bar that goes away when you do not use it. Drag the frame or the capsule to move it.
+
+- **Watch the agent:** the edge of the iPhone glows green while it works and orange while it is paused. The
+  capsule names the tool it is using, and a dot shows where it taps.
 - **Pause agent:** from that moment every iphone-mcp tool refuses, screenshots included, until you press
-  **Resume agent**. A gesture that is already running finishes. Closing the mirror (Ctrl+C) ends the pause, too;
+  **Resume agent**. A gesture that is already running finishes. Closing the mirror (its window or Ctrl+C) ends the pause, too;
   closing only the browser tab does not. The pause binds iphone-mcp's tools; an agent that can also run commands on
   your computer could get around it, so keep your client's approvals on.
 - **Take over:** click, drag and type as on the phone; the side buttons, sound, clipboard, screenshots and
   recording are there as well. The agent does not have to be running.
+- **Keep awake:** while this switch in the tool bar is on, the iPhone does not lock itself. It ends with the mirror.
+- **Recordings** are made of the mirrored picture, with sound if you switched it on, so keep the mirror visible.
+- **Cable or Wi-Fi:** after pairing over the cable once, it also works without it on the same network.
 
-**You need** iOS 27 or later, Developer Mode, a trusted computer and a browser that can decode HEVC video.
+**You need** iOS 27 or later, Developer Mode, a trusted computer and a system that can decode HEVC video.
+The floating window comes with iphone-mcp on macOS; on Linux and Windows install `iphone-mcp[window]`, otherwise
+the browser opens. Linux also needs GTK's web view, on Ubuntu and Debian:
+`sudo apt install python3-gi gir1.2-webkit2-4.1 gstreamer1.0-libav`, then
+`pipx install --system-site-packages "iphone-mcp[window]"`.
 Nothing is installed on the iPhone and WebDriverAgent is not needed.
 
 **It is not Apple's iPhone Mirroring.** Apple does not offer that app in the EU. This mirror does not use, patch or
@@ -403,7 +415,7 @@ Reports are welcome.
 | `iphone-mcp setup --prebuilt` · `--ipa FILE` | Without Xcode: download the prebuilt app / install a signed one |
 | `iphone-mcp selftest [--extended]` | Try the tools on the iPhone with harmless actions (Settings, scrolling, back); `--extended` also types into the Settings search, opens example.com and closes the browser |
 | `iphone-mcp start` · `stop` | Start / stop WebDriverAgent without an MCP client |
-| `iphone-mcp mirror [--view-only] [--port 8770] [--udid …] [--no-open]` | Show the live iPhone screen in your browser, control it and pause the agent ([Live mirror](#-live-mirror), iOS 27) |
+| `iphone-mcp mirror [--browser] [--view-only] [--port 8770] [--udid …] [--no-open]` | Show the live iPhone screen, control it and pause the agent ([Live mirror](#-live-mirror), iOS 27) |
 | `iphone-mcp auto-unlock on` · `off` · `status` | Optional automatic unlock for test devices ([read the warning](#auto-unlock-optional-off-by-default)) |
 
 The command line speaks **12 languages**: English, 中文, हिन्दी, Español, العربية, Français, বাংলা,

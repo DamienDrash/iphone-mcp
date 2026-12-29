@@ -74,6 +74,8 @@ token and OAuth access tokens, the integrity of the released package.
    followed.
 5. **Browser ↔ mirror.** `iphone-mcp mirror` treats every request as untrusted until it carries the cookie that the
    printed link hands out. The stream server behind it listens on a random loopback port with a random password.
+   The floating window gives the page no access to its process; the page can ask the mirror only to resize, move,
+   pin or close the window and to save a picture or recording in Downloads under a name the mirror chooses.
 6. **Admin ↔ user.** The policy file is trusted configuration; it is read once at start and checked strictly.
 
 ## Secure design principles

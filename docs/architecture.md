@@ -34,7 +34,9 @@ flowchart LR
 | `setup_wda.py` | `iphone-mcp setup`: downloads WebDriverAgent, signs it with the user's Apple developer team and builds it with Xcode, or installs a prebuilt/signed `.ipa`. |
 | `forwarder.py` | Local port forward to WebDriverAgent (usbmux route and launcher): 127.0.0.1 at a random port, and only requests whose `Host` is that address pass (against DNS rebinding from web pages). |
 | `xctest_launcher.py` | Starts WebDriverAgent without Xcode through pymobiledevice3's XCUITest service (Linux, Windows, or macOS without Xcode). |
-| `mirror.py`, `mirror_web/` | `iphone-mcp mirror`: runs pymobiledevice3's screen stream server on a random, password-protected local port and puts its own web server in front of it (127.0.0.1, link with a key, `Host`/`Origin` checks, fixed list of paths) that adds the agent bar. |
+| `mirror.py`, `mirror_web/` | `iphone-mcp mirror`: runs pymobiledevice3's screen stream server on a random, password-protected local port and puts its own web server in front of it (127.0.0.1, link with a key, `Host`/`Origin` checks, fixed list of paths) that replaces the look of its page. |
+| `mirror_window.py` | The floating window: a process of its own that shows the mirror's page without title bar or background (pywebview). It gets the link and commands on stdin and closes when the mirror ends. |
+| `mirror_frames.py` | Measurements of each iPhone model (corners, border, camera cut-out, buttons), from which the page draws the frame. |
 | `mirror_state.py` | What the mirror and the MCP servers share through `state.json`: pause, running tool, touch positions; never typed text. `server.py` checks the pause before and after every tool call. |
 | `remote.py` | Remote mode: serves the MCP server over Streamable HTTP behind a gate that checks the shared token or OAuth access tokens, limits rates, blocks repeated failed sign-ins and writes the JSON audit log. |
 | `oauth.py` | Optional company sign-in: checks JWT access tokens against the identity provider's published keys (OAuth 2.1 resource server). |

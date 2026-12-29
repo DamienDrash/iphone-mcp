@@ -226,13 +226,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub.add_parser("start", help="start WebDriverAgent without an MCP client")
     sub.add_parser("stop", help="stop WebDriverAgent")
-    p_mirror = sub.add_parser(
-        "mirror", help="show the live iPhone screen in your browser, control it and pause the agent (iOS 27)"
-    )
+    p_mirror = sub.add_parser("mirror", help="show the live iPhone screen, control it and pause the agent (iOS 27)")
     p_mirror.add_argument("--udid", help="device UDID if several iPhones are set up")
     p_mirror.add_argument("--port", type=int, default=8770, help="local port (default 8770)")
     p_mirror.add_argument("--view-only", action="store_true", help="only watch and pause the agent, no touch or keys")
-    p_mirror.add_argument("--no-open", action="store_true", help="print the link instead of opening the browser")
+    p_mirror.add_argument(
+        "--browser",
+        dest="show",
+        action="store_const",
+        const="browser",
+        default="window",
+        help="open in the browser instead of a floating window",
+    )
+    p_mirror.add_argument(
+        "--no-open", dest="show", action="store_const", const="none", help="print the link, open nothing"
+    )
     p_unlock = sub.add_parser(
         "auto-unlock",
         help="let iphone-mcp enter the passcode when the iPhone is locked (off by default; read the warning)",
@@ -258,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "mirror":
         from .mirror import run as mirror
 
-        return mirror(args.udid, args.port, args.view_only, not args.no_open)
+        return mirror(args.udid, args.port, args.view_only, args.show)
     if args.command == "auto-unlock":
         return _auto_unlock(args.action, args.udid)
     if args.command == "serve" and args.http:

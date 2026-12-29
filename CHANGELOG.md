@@ -4,13 +4,16 @@
 
 ### Added
 
-- `iphone-mcp mirror` shows the live iPhone screen in your browser (iOS 27). You see which tool the agent uses and
+- `iphone-mcp mirror` shows your iPhone live as a floating device on the desktop, in the frame of
+  your model and without a window around it (iOS 27; `--browser` for a browser tab), over cable or Wi-Fi. You see which tool the agent uses and
   where it taps, can pause it with one click, and can take over with mouse and keyboard; `--view-only` only watches.
-  While paused, every tool refuses. It does not use Apple's iPhone Mirroring and also works in the EU.
+  While paused, every tool refuses. Sound, clipboard, screenshots, recording and a switch that keeps the iPhone
+  from locking are in its tool bar. It does not use Apple's iPhone Mirroring and also works in the EU.
 
 ### Changed
 
-- Needs pymobiledevice3 11.83.0 or newer.
+- Needs pymobiledevice3 11.83.0 or newer, and on macOS pywebview for the floating window. On Linux and Windows the
+  window is optional: `iphone-mcp[window]`.
 
 ### Fixed
 

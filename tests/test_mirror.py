@@ -6,16 +6,17 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 import sys
 from types import SimpleNamespace
 
 import pytest
-from pymobiledevice3.exceptions import AlreadyMountedError, CoreDeviceError
+from pymobiledevice3.exceptions import AlreadyMountedError, CoreDeviceError, NoDeviceConnectedError
 from pymobiledevice3.remote import userspace_tunnel
 from pymobiledevice3.remote.core_device import screen_stream
 from pymobiledevice3.services import mobile_image_mounter
 
-from iphone_mcp import cli, mirror, mirror_state, paths, server
+from iphone_mcp import cli, mirror, mirror_frames, mirror_state, mirror_window, paths, server
 from iphone_mcp.connection import Connection
 
 from .test_server_tools import wda  # noqa: F401 - fixture
@@ -343,17 +344,21 @@ def test_closing_does_not_touch_another_mirror():
 @pytest.fixture
 def iphone(monkeypatch):
     """A fake iPhone tunnel and a fake ScreenStreamServer; returns their switches."""
-    fake = SimpleNamespace(version="27.3", error=None, opened=[], mounted=0, stop=None)
+    fake = SimpleNamespace(version="27.3", error=None, opened=[], mounted=0, unplugged=False, closed=0)
 
     class Tunnel:
-        def __init__(self, serial=None):
+        def __init__(self, serial=None, provider_factory=None):
             fake.serial = serial
+            self.wifi = provider_factory is not None
 
-        async def __aenter__(self):
-            return SimpleNamespace(product_version=fake.version)
+        async def aopen(self):
+            if fake.unplugged and not self.wifi:
+                raise NoDeviceConnectedError()
+            fake.wifi = self.wifi
+            return SimpleNamespace(product_version=fake.version, product_type="iPhone16,2")
 
-        async def __aexit__(self, *_):
-            pass
+        async def aclose(self):
+            fake.closed += 1
 
     class Stream:
         def __init__(self, rsd, *, http_port, password, audio_default_on):
@@ -381,6 +386,7 @@ def iphone(monkeypatch):
     monkeypatch.setattr(screen_stream, "ScreenStreamServer", Stream)
     monkeypatch.setattr(mobile_image_mounter, "auto_mount", auto_mount)
     monkeypatch.setattr(mirror.webbrowser, "open", open_browser)
+    monkeypatch.setattr(mirror_window, "available", lambda: False)
     monkeypatch.setattr(Connection, "__init__", lambda self: setattr(self, "udid", UDID))
     return fake
 
@@ -431,10 +437,158 @@ def test_page_script_gets_its_texts():
     async def check(front, browser, up):
         await browser.sign_in()
         body = (await browser.request("GET", "/iphone-mcp.js"))[2].decode()
-        first = body.split("\n", 1)[0]
-        texts = json.loads(first.split("TEXT = ", 1)[1].rstrip(";"))
-        assert texts["pause"] == "Pause agent" and "VIEW_ONLY = false" in first
+        values = dict(re.findall(r"^const ([A-Z_]+) = (.*);$", body, re.M))
+        assert json.loads(values["TEXT"])["pause"] == "Pause agent" and values["VIEW_ONLY"] == "false"
+        assert json.loads(values["FRAMES"])[0]["cutout"] == "island"
         assert (await browser.request("GET", "/iphone-mcp.css"))[0] == "200"
-        assert json.loads((await browser.request("GET", "/agent"))[2]) == {"paused": False, "activity": None}
+        assert json.loads((await browser.request("GET", "/agent"))[2]) == {
+            "paused": False,
+            "activity": None,
+            "awake": False,
+        }
+
+    with_front(check, product="iPhone16,2")
+
+
+def test_without_the_cable_it_uses_the_local_network(iphone):
+    iphone.unplugged = True
+    assert mirror.run(show="browser") == 0
+    assert iphone.wifi and iphone.closed == 1
+
+
+def test_no_open_only_prints_the_link(iphone, monkeypatch, capsys):
+    monkeypatch.setattr(mirror_window, "available", lambda: pytest.fail("looked for a window"))
+    assert cli.main(["mirror", "--no-open", "--port", str(mirror.free_port())]) == 0
+    assert not iphone.opened and "http://127.0.0.1:" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- the floating window
+def test_closing_the_window_ends_the_mirror(iphone, monkeypatch, tmp_path):
+    link = tmp_path / "link"
+    window = tmp_path / "window.py"
+    window.write_text(f"import sys\nopen({str(link)!r}, 'w').write(sys.stdin.readline())\n")
+    started = asyncio.create_subprocess_exec
+
+    async def start(program, *_, **options):
+        return await started(program, str(window), **options)
+
+    monkeypatch.setattr(mirror_window, "available", lambda: True)
+    monkeypatch.setattr(mirror.asyncio, "create_subprocess_exec", start)
+    assert mirror.run() == 0
+    assert "/?k=" in link.read_text() and not iphone.opened and mirror_state.mirror_pid(UDID) is None
+
+
+def test_a_window_that_cannot_open_is_replaced_by_the_browser(iphone, monkeypatch):
+    started = asyncio.create_subprocess_exec
+    monkeypatch.setattr(mirror_window, "available", lambda: True)
+    monkeypatch.setattr(
+        mirror.asyncio,
+        "create_subprocess_exec",
+        lambda program, *_, **o: started(program, "-c", "raise SystemExit(1)", **o),
+    )
+    assert mirror.run() == 0
+    assert len(iphone.opened) == 1
+
+
+def test_page_controls_its_window_and_nothing_else():
+    async def check(front, browser, up):
+        await browser.sign_in()
+        assert (await browser.request("POST", "/window", b'{"close": true}'))[0] == "404"  # in a browser tab
+        sent = []
+        front.window = SimpleNamespace(write=sent.append)
+        for good in ({"size": [300, 600.5]}, {"on_top": True}, {"drag": True}, {"close": True}):
+            assert (await browser.request("POST", "/window", json.dumps(good).encode()))[0] == "200"
+            assert json.loads(sent.pop()) == good
+        for bad in (b"{", b"[]", b'{"size": ["1", 2]}', b'{"close": true, "x": 1}', b'{"url": "http://a"}'):
+            assert (await browser.request("POST", "/window", bad))[0] == "400"
+        assert not sent
+        assert (await browser.request("POST", "/window", b'{"close": true}', origin="http://evil"))[0] == "403"
 
     with_front(check)
+
+
+def test_window_follows_commands_and_closes_with_the_mirror():
+    calls = []
+    window = SimpleNamespace(
+        resize=lambda *size: calls.append(size), destroy=lambda: calls.append("closed"), on_top=False
+    )
+    mirror_window.follow(window, ['{"size": [1, 99999]}\n', '{"on_top": true}\n'])
+    assert calls == [(mirror_window.SMALLEST[0], 4000), "closed"] and window.on_top is True
+    calls.clear()
+    mirror_window.follow(window, ['{"close": true}\n', '{"size": [500, 500]}\n'])
+    assert calls == ["closed"]
+
+
+def test_window_saves_pictures_and_recordings_in_downloads(monkeypatch, tmp_path):
+    (tmp_path / "Downloads").mkdir()
+    monkeypatch.setattr(mirror.Path, "home", lambda: tmp_path)
+
+    async def check(front, browser, up):
+        await browser.sign_in()
+        assert (await browser.request("POST", "/save?png", b"x"))[0] == "404"  # a browser saves files itself
+        front.window = SimpleNamespace(write=None)
+        assert (await browser.request("POST", "/save?png", b"picture" * 50_000))[0] == "200"
+        assert (await browser.request("POST", "/save?../../x.sh", b"x"))[0] == "400"
+        (saved,) = (tmp_path / "Downloads").iterdir()
+        assert saved.suffix == ".png" and saved.read_bytes() == b"picture" * 50_000
+
+        saved.unlink()  # a transfer that breaks off leaves no half file
+        _, writer = await asyncio.open_connection("127.0.0.1", front.port)
+        writer.write(browser.build("POST", "/save?mp4", b"half", content_length="1000"))
+        await writer.drain()
+        writer.close()
+        for _ in range(100):
+            await asyncio.sleep(0.01)
+        assert not list((tmp_path / "Downloads").iterdir())
+
+    with_front(check)
+
+
+# ---------------------------------------------------------------- keep awake, frames, page
+def test_keep_awake_presses_a_harmless_key_until_switched_off(monkeypatch):
+    monkeypatch.setattr(mirror, "KEEP_AWAKE_INTERVAL", 0.01)
+
+    async def check(front, browser, up):
+        await browser.sign_in()
+        await browser.request("POST", "/awake/on")
+        assert json.loads((await browser.request("GET", "/agent"))[2])["awake"] is True
+        while len(up.seen) < 6:
+            await asyncio.sleep(0.01)
+        await browser.request("POST", "/awake/off")
+        assert json.loads((await browser.request("GET", "/agent"))[2])["awake"] is False
+        await asyncio.sleep(0.05)
+        count = len(up.seen)
+        await asyncio.sleep(0.05)
+        keys = [json.loads(body)["usages"] for *_, body in up.seen]
+        assert len(up.seen) == count and keys[:4] == [mirror.AWAKE_KEY, [], mirror.AWAKE_KEY, []] and keys[-1] == []
+
+    with_front(check, view_only=True)
+
+
+def test_frames_fit_their_screens():
+    for product, screens in mirror_frames.SCREENS.items():
+        for frame in mirror_frames.frames(product):
+            top, right, bottom, left = frame["border"]
+            height = frame["height"] / frame["scale"] + top + bottom
+            width = frame["width"] / frame["scale"] + left + right
+            for name, edge, start, length in frame["buttons"]:
+                assert start + length < (width if edge in ("top", "bottom") else height), (product, name)
+        assert len(screens) == (2 if product == "iPhone19,4" else 1)  # the Duo has a screen outside and one inside
+    assert mirror_frames.frames("iPhone99,1") == mirror_frames.frames(None) == []
+
+
+def test_viewer_of_pymobiledevice3_has_what_our_page_builds_on():
+    from importlib import resources
+
+    folder = resources.files("pymobiledevice3").joinpath("resources", "serve_web")
+    html, script = (folder.joinpath(name).read_text("utf-8") for name in ("viewer.html", "viewer.js"))
+    ours = mirror.web_file("mirror.js").decode()
+    own = set(re.findall(r"id: '([\w-]+)'", ours))
+    for used in set(re.findall(r"(?:\$|press)\('([\w-]+)'\)", ours)) - own:
+        assert f'id="{used}"' in html, used
+    for name in ("function fitCanvasToViewport", "function downloadBlob", "function setZoom", "function tsStamp"):
+        assert name in script
+    for name in ("let zoom", "let visualRotation", "let audioActive", "new AudioContext(", "audioCtx.destination"):
+        assert name in script
+    assert '<link rel="stylesheet" href="/viewer.css">' in html
+    assert "/viewer.css" not in mirror.page(html.encode()).decode()
