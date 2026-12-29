@@ -47,6 +47,9 @@ Maestro Cloud ($250 per device per month) is not in the table: its cloud runs iO
 | **Runs on** | macOS; Linux and Windows without Xcode | macOS with Xcode | macOS with Xcode 16+, Node.js and a JDK | macOS with Xcode |
 | **Builds and signs WebDriverAgent for you** | yes (`iphone-mcp setup`) | setup described in its wiki | yes | no, by hand |
 
+From version 1.6.0, iphone-mcp also has a [live mirror](../README.md#-live-mirror): you watch the agent on your
+computer, pause it with one click and take over with mouse and keyboard (iOS 27).
+
 ### Sources
 
 - [mobile-mcp](https://github.com/mobile-next/mobile-mcp) · [appium-mcp](https://github.com/appium/appium-mcp) · [Appium XCUITest driver, real device setup](https://appium.github.io/appium-xcuitest-driver/latest/getting-started/device-setup/)

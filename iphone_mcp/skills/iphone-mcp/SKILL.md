@@ -76,8 +76,26 @@ and send after they agree.
 **Repeat a flow.** Do it once step by step. When it works, run the same steps with `iphone_batch`; it stops at the first
 error.
 
-**Let the user watch.** Suggest `iphone-mcp mirror` in a terminal (iOS 27): the user sees every step live, can pause you
-and take over.
+**Let the user watch.** Suggest the live mirror (next section), above all before a long or delicate task.
+
+## The live mirror
+
+`iphone-mcp mirror` shows the iPhone live on the user's computer. It is for the user, not for you: it is a command for
+a terminal, not a tool, and it gives you no picture. You keep looking with `iphone_ui_tree` and `iphone_screenshot`.
+
+- **Suggest it** when the user wants to watch, check or step in: "Run `iphone-mcp mirror` in a terminal and you can see
+  what I do, pause me and take over." Start it yourself only if the user asks. The link it prints gives control of the
+  phone, so do not repeat it anywhere.
+- **What the user sees:** the tool you are using and where you tap. The edge glows green while you work and orange
+  while you are paused.
+- **While you are paused,** every tool refuses. Only the user can resume, with **Resume agent**. Never look for a way
+  around it.
+- **The user can tap and type at the same time.** After a pause, or when the screen is not what you expect, look again
+  before you act.
+- **While it is open,** the iPhone does not lock itself. `iphone_stop_agent` does not close the mirror.
+- **Options:** `--view-only` to watch without touching, `--browser` for a browser tab.
+- **It does not start?** It needs iphone-mcp 1.6.0, iOS 27, Developer Mode and an unlocked iPhone, and iOS refuses it
+  during a phone call or while an app uses the camera or microphone.
 
 ## Finish
 
