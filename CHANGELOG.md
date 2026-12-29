@@ -2,28 +2,34 @@
 
 ## Unreleased
 
+## 1.6.0 – 2026-12-29 · live mirror, guide for AI agents
+
+Watch the agent on a floating iPhone, pause it and take over; tools and parameters are unchanged, existing agents and
+prompts keep working.
+
 ### Added
 
 - `iphone-mcp mirror` shows your iPhone live as a floating device on the desktop, in the frame of
-  your model and without a window around it (iOS 27; `--browser` for a browser tab), over cable or Wi-Fi. You see which tool the agent uses and
-  where it taps, can pause it with one click, and can take over with mouse and keyboard; `--view-only` only watches.
+  your model and without a window around it (iOS 27; `--browser` for a browser
+  tab), over cable or Wi-Fi. You see which tool the agent uses and where it taps, can pause it with one click, and can take over with mouse and keyboard; `--view-only` only watches.
   While paused, every tool refuses. Sound, clipboard, screenshots and recording are in its tool bar. The iPhone
-  does not lock itself while the mirror is open. It does not use Apple's iPhone Mirroring and also works in the EU.
+  does not lock itself while the mirror is open. It does not use Apple's iPhone Mirroring and also works in the EU
+  (#63, #65).
 - A guide for AI agents (`SKILL.md`): which tool fits which job, when to ask the user, what to do when something fails,
-  how the live mirror and its pause button work, and use cases. Clients that support skills over MCP find it by themselves; `iphone-mcp skill ~/.claude/skills`
-  installs it for others.
+  how the live mirror and its pause button work, and use cases. Clients that support skills over MCP find it by
+  themselves; `iphone-mcp skill ~/.claude/skills` installs it for others (#63, #64).
 
 ### Changed
 
 - Needs pymobiledevice3 11.83.0 or newer, and on macOS pywebview for the floating window. On Linux and Windows the
-  window is optional: `iphone-mcp[window]`.
+  window is optional: `iphone-mcp[window]` (#63).
 
 ### Fixed
 
 - Starting WebDriverAgent with Xcode no longer leaves a new folder with test results in Xcode's DerivedData each time
   (one reached 484 MB). They now go to one folder per iPhone in iphone-mcp's own data directory, which is emptied
   at the next start and when the agent stops. Folders from earlier versions stay: with no agent running, you can
-  delete `~/Library/Developer/Xcode/DerivedData/WebDriverAgent-*`.
+  delete `~/Library/Developer/Xcode/DerivedData/WebDriverAgent-*` (#62).
 
 ## 1.5.0 – 2026-12-27 · update notice
 
