@@ -441,13 +441,12 @@ class Connection:
                 os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
-        if self._proc is not None:
-            try:
-                self._proc.wait(5)
+        for _ in range(25):  # up to 5 s, also for an xcodebuild that another iphone-mcp process started
+            if self.wda_running_pid() is None:
                 if udid := self.udid or paths.wda_config(self.udid).get("udid"):
                     paths.clear_wda_run(udid)
-            except subprocess.TimeoutExpired:
-                pass  # still writing; the next start clears it
+                break
+            await asyncio.sleep(0.2)  # still writing; if it takes longer, the next start clears the results
         self._proc = None
         paths.update_device_state(self.udid, wda_pid=None)
         return "WebDriverAgent stopped."
