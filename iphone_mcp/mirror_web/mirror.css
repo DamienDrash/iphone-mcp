@@ -1,0 +1,21 @@
+/* SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+#agent-bar { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13px; }
+#agent-bar b { font-weight: 600; }
+#agent-line { opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#agent-bar.live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #34c759; flex: none; }
+#agent-bar.paused #agent-line { opacity: 1; color: #ff9f0a; }
+#agent-toggle { font-weight: 600; white-space: nowrap; }
+#agent-bar.paused #agent-toggle { background: #ff9f0a; color: #000; }
+#agent-marks { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.agent-mark {
+  position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  border: 3px solid #ff9f0a; background: rgba(255, 159, 10, .3); animation: agent-mark 1s ease-out forwards;
+}
+@keyframes agent-mark { from { transform: scale(.5); opacity: 1 } 60% { opacity: 1 } to { transform: scale(1.2); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .agent-mark { animation-name: agent-mark-still } }
+@keyframes agent-mark-still { from, 90% { opacity: 1 } to { opacity: 0 } }
+/* Simulated network conditions are not offered here; without control, neither are the controls */
+#condition-select, #condition-note, h3:has(+ #condition-select) { display: none; }
+body.view-only :is(#bottom-row, #right-tray, .hw, #rotate-left, #rotate-right, #style-toggle, #kb-indicator) { display: none; }
+body.view-only #c { pointer-events: none; }

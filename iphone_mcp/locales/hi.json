@@ -118,5 +118,21 @@
  "remote.token_file": "एक्सेस टोकन: {file} में सेव (नया: --new-token)",
  "remote.behind_tunnel": "टनल के पीछे: क्लाइंट का पता टनल के हेडर से आता है (IPHONE_MCP_TRUSTED_PROXY)।",
  "remote.exposed": "! {host} पर सुन रहा है: यह कंप्यूटर जिस भी नेटवर्क में है, वहाँ से पहुँचा जा सकता है। डिफ़ॉल्ट\n  127.0.0.1 को Tailscale Serve या Cloudflare Tunnel के पीछे इस्तेमाल करें। पोर्ट 8100 (WebDriverAgent) कभी एक्सपोज़ न करें।",
- "remote.audit": "टूल कॉल {file} में लॉग होते हैं (JSON lines)। हेल्थ चेक: {health}। Ctrl+C से रोकें।"
+ "remote.audit": "टूल कॉल {file} में लॉग होते हैं (JSON lines)। हेल्थ चेक: {health}। Ctrl+C से रोकें।",
+ "mirror.starting": "iPhone से कनेक्ट हो रहा है …",
+ "mirror.open": "iPhone की स्क्रीन यहाँ खुली है:\n\n    {url}\n\nइस लिंक से इस कंप्यूटर पर कोई भी iPhone को देख और नियंत्रित कर सकता है। इसे साझा न करें। Ctrl+C से समाप्त करें।",
+ "mirror.closed": "मिररिंग बंद हुई।",
+ "mirror.needs_ios": "मिररिंग के लिए iOS {minimum} या नया चाहिए; इस iPhone पर iOS {version} है।",
+ "mirror.busy": "iPhone अभी अपनी स्क्रीन साझा नहीं कर रहा है: {reason}\n  कॉल समाप्त करें या कैमरा या माइक्रोफ़ोन इस्तेमाल करने वाला ऐप बंद करें, फिर दोबारा कोशिश करें।",
+ "mirror.already_open": "इस iPhone के लिए मिररिंग पहले से खुली है (प्रोसेस {pid})।",
+ "mirror.port_in_use": "पोर्ट {port} इस्तेमाल में है। --port से दूसरा चुनें।",
+ "mirror.failed": "मिररिंग शुरू नहीं हो सकी: {error}\n  क्या iPhone कनेक्टेड और अनलॉक है और डेवलपर मोड चालू है? iphone-mcp doctor में और जानकारी है।",
+ "mirror.open_link": "वह लिंक खोलें जो iphone-mcp mirror ने टर्मिनल में दिखाया।",
+ "mirror.page.agent": "एजेंट",
+ "mirror.page.pause": "एजेंट रोकें",
+ "mirror.page.resume": "एजेंट फिर शुरू करें",
+ "mirror.page.paused": "रुका हुआ। एजेंट iPhone को न देख सकता है, न नियंत्रित कर सकता है।",
+ "mirror.page.idle": "अभी तक कोई गतिविधि नहीं",
+ "mirror.page.view_only": "केवल देखें",
+ "mirror.page.lost": "मिररिंग से कनेक्शन टूट गया"
 }

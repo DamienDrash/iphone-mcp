@@ -118,5 +118,21 @@
  "remote.token_file": "Jeton d'accès : stocké dans {file} (nouveau : --new-token)",
  "remote.behind_tunnel": "Derrière un tunnel : l'adresse du client provient de l'en-tête du tunnel (IPHONE_MCP_TRUSTED_PROXY).",
  "remote.exposed": "! En écoute sur {host} : joignable depuis tous les réseaux auxquels cet ordinateur est connecté. Préférez la valeur par défaut\n  127.0.0.1 derrière Tailscale Serve ou Cloudflare Tunnel. N'exposez jamais le port 8100 (WebDriverAgent).",
- "remote.audit": "Les appels d'outils sont journalisés dans {file} (JSON lines). Contrôle d'état : {health}. Arrêtez avec Ctrl+C."
+ "remote.audit": "Les appels d'outils sont journalisés dans {file} (JSON lines). Contrôle d'état : {health}. Arrêtez avec Ctrl+C.",
+ "mirror.starting": "Connexion à l’iPhone …",
+ "mirror.open": "L’écran de l’iPhone est ouvert à l’adresse :\n\n    {url}\n\nAvec ce lien, toute personne sur cet ordinateur peut voir et contrôler l’iPhone. Ne le partagez pas. Terminez avec Ctrl+C.",
+ "mirror.closed": "Recopie fermée.",
+ "mirror.needs_ios": "La recopie nécessite iOS {minimum} ou ultérieur ; cet iPhone utilise iOS {version}.",
+ "mirror.busy": "L’iPhone ne partage pas son écran pour le moment : {reason}\n  Terminez l’appel ou fermez l’app qui utilise l’appareil photo ou le micro, puis réessayez.",
+ "mirror.already_open": "Une recopie est déjà ouverte pour cet iPhone (processus {pid}).",
+ "mirror.port_in_use": "Le port {port} est utilisé. Choisissez-en un autre avec --port.",
+ "mirror.failed": "La recopie n’a pas pu démarrer : {error}\n  L’iPhone est-il connecté et déverrouillé, et le mode développeur activé ? iphone-mcp doctor en dit plus.",
+ "mirror.open_link": "Ouvrez le lien affiché par iphone-mcp mirror dans le terminal.",
+ "mirror.page.agent": "Agent",
+ "mirror.page.pause": "Mettre l’agent en pause",
+ "mirror.page.resume": "Reprendre l’agent",
+ "mirror.page.paused": "En pause. L’agent ne peut ni voir ni contrôler l’iPhone.",
+ "mirror.page.idle": "Aucune activité pour l’instant",
+ "mirror.page.view_only": "lecture seule",
+ "mirror.page.lost": "Connexion à la recopie perdue"
 }

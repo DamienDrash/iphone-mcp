@@ -118,5 +118,21 @@
  "remote.token_file": "অ্যাক্সেস টোকেন: {file}-এ সেভ করা (নতুন: --new-token)",
  "remote.behind_tunnel": "টানেলের পেছনে: ক্লায়েন্টের ঠিকানা টানেলের হেডার থেকে আসে (IPHONE_MCP_TRUSTED_PROXY)।",
  "remote.exposed": "! {host}-এ শুনছে: এই কম্পিউটার যে নেটওয়ার্কেই থাকুক, সেখান থেকে পৌঁছানো যায়। ডিফল্ট\n  127.0.0.1 Tailscale Serve বা Cloudflare Tunnel-এর পেছনে ব্যবহার করাই ভালো। পোর্ট 8100 (WebDriverAgent) কখনো উন্মুক্ত করবেন না।",
- "remote.audit": "টুল কল {file}-এ লগ হয় (JSON lines)। হেলথ চেক: {health}। Ctrl+C দিয়ে বন্ধ করুন।"
+ "remote.audit": "টুল কল {file}-এ লগ হয় (JSON lines)। হেলথ চেক: {health}। Ctrl+C দিয়ে বন্ধ করুন।",
+ "mirror.starting": "iPhone-এর সঙ্গে সংযোগ হচ্ছে …",
+ "mirror.open": "iPhone-এর স্ক্রিন এখানে খোলা আছে:\n\n    {url}\n\nএই লিংক দিয়ে এই কম্পিউটারের যে কেউ iPhone দেখতে ও নিয়ন্ত্রণ করতে পারে। এটি শেয়ার করবেন না। Ctrl+C দিয়ে শেষ করুন।",
+ "mirror.closed": "মিররিং বন্ধ হয়েছে।",
+ "mirror.needs_ios": "মিররিংয়ের জন্য iOS {minimum} বা নতুন সংস্করণ দরকার; এই iPhone-এ iOS {version} আছে।",
+ "mirror.busy": "iPhone এখন স্ক্রিন শেয়ার করছে না: {reason}\n  কল শেষ করুন বা ক্যামেরা বা মাইক্রোফোন ব্যবহার করা অ্যাপটি বন্ধ করে আবার চেষ্টা করুন।",
+ "mirror.already_open": "এই iPhone-এর জন্য মিররিং আগে থেকেই খোলা আছে (প্রসেস {pid})।",
+ "mirror.port_in_use": "পোর্ট {port} ব্যবহৃত হচ্ছে। --port দিয়ে অন্যটি বেছে নিন।",
+ "mirror.failed": "মিররিং শুরু করা যায়নি: {error}\n  iPhone কি সংযুক্ত ও আনলক করা, এবং ডেভেলপার মোড চালু? iphone-mcp doctor আরও দেখায়।",
+ "mirror.open_link": "iphone-mcp mirror টার্মিনালে যে লিংক দেখিয়েছে সেটি খুলুন।",
+ "mirror.page.agent": "এজেন্ট",
+ "mirror.page.pause": "এজেন্ট থামান",
+ "mirror.page.resume": "এজেন্ট আবার চালু করুন",
+ "mirror.page.paused": "থামানো আছে। এজেন্ট iPhone দেখতে বা নিয়ন্ত্রণ করতে পারে না।",
+ "mirror.page.idle": "এখনও কোনো কার্যকলাপ নেই",
+ "mirror.page.view_only": "শুধু দেখা",
+ "mirror.page.lost": "মিররিংয়ের সংযোগ বিচ্ছিন্ন"
 }

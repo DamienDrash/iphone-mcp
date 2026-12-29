@@ -24,7 +24,8 @@ def test_catalog_is_complete_with_the_same_placeholders(lang):
         assert sorted(PLACEHOLDER.findall(text)) == sorted(PLACEHOLDER.findall(ENGLISH[key])), f"{lang}:{key}"
         # commands, variables and URLs must survive translation unchanged
         for token in re.findall(
-            r"IPHONE_MCP_\w+|https://\S+|iphone-mcp (?:setup|doctor|start|stop|serve|auto-unlock)\b", ENGLISH[key]
+            r"IPHONE_MCP_\w+|https://\S+|iphone-mcp (?:setup|doctor|start|stop|serve|auto-unlock|mirror)\b",
+            ENGLISH[key],
         ):
             assert token in text, f"{lang}:{key} lost {token}"
 
@@ -35,10 +36,11 @@ def test_every_key_used_in_the_code_exists():
         used |= set(re.findall(r"""\bt\(\s*["']([\w.]+)["']""", file.read_text("utf-8")))
         used |= set(
             re.findall(
-                r"""["']((?:unlock|doctor|setup|remote|selftest|common|start)\.[\w.]+)["']""", file.read_text("utf-8")
+                r"""["']((?:unlock|doctor|setup|remote|selftest|common|start|mirror)\.[\w.]+)["']""",
+                file.read_text("utf-8"),
             )
         )
-    used = {k for k in used if not k.endswith((".log", ".json", ".py"))}  # file names, not keys
+    used = {k for k in used if not k.endswith((".log", ".json", ".py", ".css", ".js"))}  # file names, not keys
     assert used, "no keys found"
     assert used <= set(ENGLISH), used - set(ENGLISH)
 

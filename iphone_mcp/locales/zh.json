@@ -118,5 +118,21 @@
  "remote.token_file": "访问令牌：存储在 {file}（新建：--new-token）",
  "remote.behind_tunnel": "位于隧道之后：客户端地址取自隧道的请求头（IPHONE_MCP_TRUSTED_PROXY）。",
  "remote.exposed": "! 正在监听 {host}：这台电脑所在的每个网络都能访问。建议使用默认的\n  127.0.0.1，并置于 Tailscale Serve 或 Cloudflare Tunnel 之后。切勿暴露 8100 端口（WebDriverAgent）。",
- "remote.audit": "工具调用记录在 {file}（JSON lines）。健康检查：{health}。按 Ctrl+C 停止。"
+ "remote.audit": "工具调用记录在 {file}（JSON lines）。健康检查：{health}。按 Ctrl+C 停止。",
+ "mirror.starting": "正在连接 iPhone …",
+ "mirror.open": "iPhone 屏幕已打开，地址：\n\n    {url}\n\n这台电脑上的任何人都能用此链接查看和控制 iPhone，请勿分享。按 Ctrl+C 结束。",
+ "mirror.closed": "镜像已关闭。",
+ "mirror.needs_ios": "镜像需要 iOS {minimum} 或更高版本；这台 iPhone 运行 iOS {version}。",
+ "mirror.busy": "iPhone 目前不共享屏幕：{reason}\n  请结束通话或关闭正在使用相机或麦克风的 App，然后重试。",
+ "mirror.already_open": "这台 iPhone 的镜像已经打开（进程 {pid}）。",
+ "mirror.port_in_use": "端口 {port} 已被占用。请用 --port 选择其他端口。",
+ "mirror.failed": "镜像无法启动：{error}\n  iPhone 是否已连接并解锁，开发者模式是否已打开？运行 iphone-mcp doctor 查看详情。",
+ "mirror.open_link": "请打开 iphone-mcp mirror 在终端中显示的链接。",
+ "mirror.page.agent": "代理",
+ "mirror.page.pause": "暂停代理",
+ "mirror.page.resume": "继续代理",
+ "mirror.page.paused": "已暂停。代理无法查看或控制 iPhone。",
+ "mirror.page.idle": "暂无活动",
+ "mirror.page.view_only": "仅查看",
+ "mirror.page.lost": "与镜像的连接已断开"
 }

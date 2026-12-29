@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- `iphone-mcp mirror` shows the live iPhone screen in your browser (iOS 27). You see which tool the agent uses and
+  where it taps, can pause it with one click, and can take over with mouse and keyboard; `--view-only` only watches.
+  While paused, every tool refuses. It does not use Apple's iPhone Mirroring and also works in the EU.
+
+### Changed
+
+- Needs pymobiledevice3 11.83.0 or newer.
+
 ### Fixed
 
 - Starting WebDriverAgent with Xcode no longer leaves a new folder with test results in Xcode's DerivedData each time

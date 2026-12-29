@@ -18,11 +18,12 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Image, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from PIL import Image as PILImage
 from pydantic import BaseModel, Field
 
-from . import autounlock, paths
+from . import autounlock, mirror_state, paths
 from . import policy as _policy
 from .connection import Connection, coredevice_devices, usbmux_devices_all
 from .wda import WDAClient, WDAConnectionError, WDAError
@@ -30,7 +31,27 @@ from .wda import WDAClient, WDAConnectionError, WDAError
 for _name in ("pymobiledevice3", "httpx", "httpcore", "asyncio"):
     logging.getLogger(_name).setLevel(logging.CRITICAL)
 
-mcp = MCPServer(
+PAUSED_NOTE = (
+    "The person at the iPhone mirror has paused you: until they press Resume there, you can neither see nor "
+    "control the iPhone. Do not retry; tell the user and wait for them."
+)
+
+
+class PausableServer(MCPServer):
+    """MCP server that obeys the pause button of `iphone-mcp mirror`. Every tool call passes through call_tool,
+    including each step of iphone_batch."""
+
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        if mirror_state.paused(conn.udid):
+            raise ToolError(PAUSED_NOTE)
+        mirror_state.record(conn.udid, tool=name)
+        result = await super().call_tool(name, arguments, context)
+        if mirror_state.paused(conn.udid):  # paused meanwhile: what the tool saw may already be private
+            raise ToolError(f"{PAUSED_NOTE} The step that was running ({name}) may have been carried out.")
+        return result
+
+
+mcp = PausableServer(
     "iphone",
     instructions=(
         "Controls a real, physical iPhone. Coordinates are iOS points, not pixels: iphone_screenshot returns an "
@@ -152,7 +173,15 @@ LOCKED_NOTE = (
 
 
 async def _wda() -> WDAClient:
-    return await conn.get()
+    w = await conn.get()
+
+    async def show_touch(points: list[tuple[float, float]]) -> None:
+        if mirror_state.mirror_pid(conn.udid):
+            width, height = await w.window_size()
+            mirror_state.record(conn.udid, touch=[(x / width, y / height) for x, y in points])
+
+    w.on_touch = show_touch
+    return w
 
 
 POLICY: _policy.Policy | None = None  # optional admin policy, set by apply_policy() at startup
@@ -1306,6 +1335,8 @@ async def iphone_batch(
         elif finish == "screenshot":
             if "iphone_screenshot" not in {t.name for t in await mcp.list_tools()}:
                 raise WDAError("iphone_screenshot is switched off by the admin policy")
+            if mirror_state.paused(conn.udid):
+                raise WDAError(PAUSED_NOTE)
             out.extend(await iphone_screenshot())
     except Exception as e:  # noqa: BLE001 - e.g. the policy removed the tool
         out.append(f"Could not get the {finish.replace('_', ' ')}: {e}")

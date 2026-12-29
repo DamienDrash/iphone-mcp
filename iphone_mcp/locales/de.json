@@ -118,5 +118,21 @@
  "remote.token_file": "Zugriffstoken: gespeichert in {file} (neues: --new-token)",
  "remote.behind_tunnel": "Hinter einem Tunnel: Die Client-Adresse kommt aus dem Header des Tunnels (IPHONE_MCP_TRUSTED_PROXY).",
  "remote.exposed": "! Lauscht auf {host}: erreichbar aus jedem Netz, in dem dieser Computer ist. Besser ist der Standard\n  127.0.0.1 hinter Tailscale Serve oder Cloudflare Tunnel. Gib niemals Port 8100 (WebDriverAgent) frei.",
- "remote.audit": "Tool-Aufrufe werden in {file} protokolliert (JSON Lines). Health-Check: {health}. Beenden mit Ctrl+C."
+ "remote.audit": "Tool-Aufrufe werden in {file} protokolliert (JSON Lines). Health-Check: {health}. Beenden mit Ctrl+C.",
+ "mirror.starting": "Verbinde mit dem iPhone …",
+ "mirror.open": "Der iPhone-Bildschirm ist geöffnet unter:\n\n    {url}\n\nMit dem Link kann jeder an diesem Computer das iPhone sehen und steuern. Gib ihn nicht weiter. Beenden mit Ctrl+C.",
+ "mirror.closed": "Spiegelung beendet.",
+ "mirror.needs_ios": "Die Spiegelung braucht iOS {minimum} oder neuer; auf diesem iPhone läuft iOS {version}.",
+ "mirror.busy": "Das iPhone gibt seinen Bildschirm gerade nicht frei: {reason}\n  Beende das Telefonat oder schließe die App, die Kamera oder Mikrofon nutzt, und versuche es erneut.",
+ "mirror.already_open": "Für dieses iPhone ist schon eine Spiegelung geöffnet (Prozess {pid}).",
+ "mirror.port_in_use": "Port {port} ist belegt. Wähle mit --port einen anderen.",
+ "mirror.failed": "Die Spiegelung konnte nicht starten: {error}\n  Ist das iPhone verbunden und entsperrt und der Entwicklermodus an? Mehr zeigt iphone-mcp doctor.",
+ "mirror.open_link": "Öffne den Link, den iphone-mcp mirror im Terminal ausgegeben hat.",
+ "mirror.page.agent": "Agent",
+ "mirror.page.pause": "Agent pausieren",
+ "mirror.page.resume": "Agent fortsetzen",
+ "mirror.page.paused": "Pausiert. Der Agent kann das iPhone weder sehen noch steuern.",
+ "mirror.page.idle": "Noch keine Aktivität",
+ "mirror.page.view_only": "nur ansehen",
+ "mirror.page.lost": "Verbindung zur Spiegelung verloren"
 }

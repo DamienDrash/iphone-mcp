@@ -118,5 +118,21 @@
  "remote.token_file": "Токен доступа: сохранён в {file} (новый: --new-token)",
  "remote.behind_tunnel": "За туннелем: адрес клиента берётся из заголовка туннеля (IPHONE_MCP_TRUSTED_PROXY).",
  "remote.exposed": "! Прослушивается {host}: доступен из любой сети, к которой подключён этот компьютер. Лучше оставить\n  127.0.0.1 по умолчанию за Tailscale Serve или Cloudflare Tunnel. Никогда не открывайте порт 8100 (WebDriverAgent).",
- "remote.audit": "Вызовы инструментов записываются в {file} (JSON Lines). Проверка состояния: {health}. Остановить: Ctrl+C."
+ "remote.audit": "Вызовы инструментов записываются в {file} (JSON Lines). Проверка состояния: {health}. Остановить: Ctrl+C.",
+ "mirror.starting": "Подключение к iPhone …",
+ "mirror.open": "Экран iPhone открыт по адресу:\n\n    {url}\n\nПо этой ссылке любой на этом компьютере может видеть iPhone и управлять им. Никому её не передавайте. Завершить: Ctrl+C.",
+ "mirror.closed": "Повтор экрана завершён.",
+ "mirror.needs_ios": "Для повтора экрана нужна iOS {minimum} или новее; на этом iPhone iOS {version}.",
+ "mirror.busy": "iPhone сейчас не передаёт экран: {reason}\n  Завершите звонок или закройте приложение, которое использует камеру или микрофон, и попробуйте снова.",
+ "mirror.already_open": "Повтор экрана этого iPhone уже открыт (процесс {pid}).",
+ "mirror.port_in_use": "Порт {port} занят. Выберите другой с помощью --port.",
+ "mirror.failed": "Не удалось запустить повтор экрана: {error}\n  iPhone подключён и разблокирован, режим разработчика включён? Подробнее: iphone-mcp doctor.",
+ "mirror.open_link": "Откройте ссылку, которую iphone-mcp mirror показал в терминале.",
+ "mirror.page.agent": "Агент",
+ "mirror.page.pause": "Приостановить агента",
+ "mirror.page.resume": "Продолжить работу агента",
+ "mirror.page.paused": "Пауза. Агент не видит iPhone и не управляет им.",
+ "mirror.page.idle": "Пока нет действий",
+ "mirror.page.view_only": "только просмотр",
+ "mirror.page.lost": "Связь с повтором экрана потеряна"
 }

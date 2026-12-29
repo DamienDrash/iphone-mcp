@@ -118,5 +118,21 @@
  "remote.token_file": "Token de acceso: guardado en {file} (uno nuevo: --new-token)",
  "remote.behind_tunnel": "Detrás de un túnel: la dirección del cliente viene de la cabecera del túnel (IPHONE_MCP_TRUSTED_PROXY).",
  "remote.exposed": "! Escuchando en {host}: accesible desde todas las redes a las que está conectado este equipo. Mejor usa el valor predeterminado\n  127.0.0.1 detrás de Tailscale Serve o Cloudflare Tunnel. Nunca expongas el puerto 8100 (WebDriverAgent).",
- "remote.audit": "Las llamadas a herramientas se registran en {file} (JSON lines). Comprobación de estado: {health}. Detén con Ctrl+C."
+ "remote.audit": "Las llamadas a herramientas se registran en {file} (JSON lines). Comprobación de estado: {health}. Detén con Ctrl+C.",
+ "mirror.starting": "Conectando con el iPhone …",
+ "mirror.open": "La pantalla del iPhone está abierta en:\n\n    {url}\n\nCon el enlace, cualquiera en este ordenador puede ver y controlar el iPhone. No lo compartas. Termina con Ctrl+C.",
+ "mirror.closed": "Duplicación cerrada.",
+ "mirror.needs_ios": "La duplicación necesita iOS {minimum} o posterior; este iPhone tiene iOS {version}.",
+ "mirror.busy": "El iPhone no comparte su pantalla ahora: {reason}\n  Termina la llamada o cierra la app que usa la cámara o el micrófono e inténtalo de nuevo.",
+ "mirror.already_open": "Ya hay una duplicación abierta para este iPhone (proceso {pid}).",
+ "mirror.port_in_use": "El puerto {port} está en uso. Elige otro con --port.",
+ "mirror.failed": "No se pudo iniciar la duplicación: {error}\n  ¿Está el iPhone conectado y desbloqueado, y el modo de desarrollador activado? iphone-mcp doctor muestra más.",
+ "mirror.open_link": "Abre el enlace que iphone-mcp mirror mostró en el terminal.",
+ "mirror.page.agent": "Agente",
+ "mirror.page.pause": "Pausar agente",
+ "mirror.page.resume": "Reanudar agente",
+ "mirror.page.paused": "En pausa. El agente no puede ver ni controlar el iPhone.",
+ "mirror.page.idle": "Sin actividad todavía",
+ "mirror.page.view_only": "solo ver",
+ "mirror.page.lost": "Se perdió la conexión con la duplicación"
 }
