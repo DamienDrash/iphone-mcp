@@ -26,7 +26,7 @@ ENV_VARS = (
 )
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def isolated_paths(monkeypatch, tmp_path) -> Path:
     """Point config, data and log locations at tmp_path and clear iphone-mcp environment variables."""
     config, data, logs = tmp_path / "config", tmp_path / "data", tmp_path / "logs"

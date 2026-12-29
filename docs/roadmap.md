@@ -14,6 +14,11 @@ and offers to help are welcome as [issues](https://github.com/DamienDrash/iphone
   compatibility reports, and document the results in the README's *Tested on* table.
 - Follow new iOS, Xcode, WebDriverAgent and MCP SDK releases; raise dependency upper bounds after testing.
 
+**Live mirror** (`iphone-mcp mirror`)
+
+- Approve a step in the mirror before the agent carries it out, for example sending a message.
+- Collect experience with other iPhones, iOS versions, browsers, and Linux and Windows hosts.
+
 **Teams and companies**
 
 - Test company sign-in (OAuth) against real Microsoft Entra ID and Okta tenants and document provider-specific

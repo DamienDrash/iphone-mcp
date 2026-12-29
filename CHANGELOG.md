@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+- `iphone-mcp mirror` shows your iPhone live as a floating device on the desktop, in the frame of
+  your model and without a window around it (iOS 27; `--browser` for a browser tab), over cable or Wi-Fi. You see which tool the agent uses and
+  where it taps, can pause it with one click, and can take over with mouse and keyboard; `--view-only` only watches.
+  While paused, every tool refuses. Sound, clipboard, screenshots and recording are in its tool bar. The iPhone
+  does not lock itself while the mirror is open. It does not use Apple's iPhone Mirroring and also works in the EU.
+
+- A guide for AI agents (`SKILL.md`): which tool fits which job, when to ask the user, what to do when something fails,
+  and use cases. Clients that support skills over MCP find it by themselves; `iphone-mcp skill ~/.claude/skills`
+  installs it for others.
+
+### Changed
+
+- Needs pymobiledevice3 11.83.0 or newer, and on macOS pywebview for the floating window. On Linux and Windows the
+  window is optional: `iphone-mcp[window]`.
+
 ### Fixed
 
 - Starting WebDriverAgent with Xcode no longer leaves a new folder with test results in Xcode's DerivedData each time

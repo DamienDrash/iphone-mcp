@@ -23,7 +23,7 @@
 
 **An [MCP](https://modelcontextprotocol.io) server that gives Claude Code, OpenAI Codex and any other MCP client<br>eyes and hands on a real, physical iPhone – over a cable or Wi-Fi.**
 
-[Quick start](#-quick-start) · [Tools](#-tools) · [Wi-Fi](#-wi-fi) · [Linux & Windows](#-linux--windows) · [Reliability](#-reliability) · [Safety](#-safety) · [Teams & companies](#-teams--companies) · [Troubleshooting](#-troubleshooting) · [Comparison](docs/COMPARISON.md) · [Sponsor ❤](#-support-the-project)
+[Quick start](#-quick-start) · [Tools](#-tools) · [Guide for agents](#-guide-for-agents-skillmd) · [Live mirror](#-live-mirror) · [Wi-Fi](#-wi-fi) · [Linux & Windows](#-linux--windows) · [Reliability](#-reliability) · [Safety](#-safety) · [Teams & companies](#-teams--companies) · [Troubleshooting](#-troubleshooting) · [Comparison](docs/COMPARISON.md) · [Sponsor ❤](#-support-the-project)
 
 </div>
 
@@ -82,6 +82,14 @@ No jailbreak, no third-party cloud. WebDriverAgent is built and signed with **yo
 
 ### 🐧 Not only macOS
 On Linux and Windows, WebDriverAgent starts **without Xcode** through pymobiledevice3's **root-free** tunnel. `iphone-mcp doctor` checks the whole chain – in [12 languages](#-command-line), from English and 中文 to हिन्दी and Български.
+
+</td>
+</tr>
+<tr>
+<td valign="top" colspan="2">
+
+### 🪞 Watch live and take over
+`iphone-mcp mirror` shows your **iPhone live as a floating device on your desktop**, in the frame of your model. You see what the agent does and where it taps, **pause it with one click**, and carry on yourself with mouse and keyboard. Needs iOS 27; works in the EU too ([more](#-live-mirror)).
 
 </td>
 </tr>
@@ -216,6 +224,61 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 | `iphone_set_clipboard` | Put text on the clipboard for pasting (reading it is deliberately not offered) |
 | `iphone_list_devices` · `iphone_select_device` | List reachable iPhones; switch this server to another one |
 | `iphone_batch` | Up to 50 steps in one call, each checked like a single call; stops on errors or a locked phone, optional final screenshot |
+
+## 🎓 Guide for agents (SKILL.md)
+
+iphone-mcp brings a guide that teaches an AI agent how to work with an iPhone: which tool fits which job, when to ask
+you first, what to do when something fails, and typical use cases.
+
+- **Automatic:** every client gets a short version when it connects. Clients that support
+  [skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) also find the full guide by themselves.
+- **For clients with a folder of skills**, such as Claude Code, install it once:
+
+  ```bash
+  uvx iphone-mcp skill ~/.claude/skills
+  ```
+
+`uvx iphone-mcp skill` prints it, and you can [read it here](iphone_mcp/skills/iphone-mcp/SKILL.md).
+
+## 🪞 Live mirror
+
+```bash
+iphone-mcp mirror               # the iPhone floats on your desktop
+iphone-mcp mirror --browser     # in a browser tab instead
+iphone-mcp mirror --view-only   # watch only: no touch, no keys
+```
+
+There is no window around it, only the iPhone in the shape of your model, a capsule above it that says what the
+agent does, and a tool bar that goes away when you do not use it. Drag the frame or the capsule to move it.
+
+- **Watch the agent:** the edge of the iPhone glows green while it works and orange while it is paused. The
+  capsule names the tool it is using, and a dot shows where it taps.
+- **Pause agent:** from that moment every iphone-mcp tool refuses, screenshots included, until you press
+  **Resume agent**. A gesture that is already running finishes. Closing the mirror (its window or Ctrl+C) ends the pause, too;
+  closing only the browser tab does not. The pause binds iphone-mcp's tools; an agent that can also run commands on
+  your computer could get around it, so keep your client's approvals on.
+- **Take over:** click, drag and type as on the phone; the side buttons, sound, clipboard, screenshots and
+  recording are there as well. The agent does not have to be running.
+- **Stays awake:** the iPhone does not lock itself while the mirror is open. Close the mirror and it locks as usual.
+- **Recordings** are made of the mirrored picture, with sound if you switched it on, so keep the mirror visible.
+- **Cable or Wi-Fi:** after pairing over the cable once, it also works without it on the same network.
+
+**You need** iOS 27 or later, Developer Mode, a trusted computer and a system that can decode HEVC video.
+The floating window comes with iphone-mcp on macOS; on Linux and Windows install `iphone-mcp[window]`, otherwise
+the browser opens. Linux also needs GTK's web view, on Ubuntu and Debian:
+`sudo apt install python3-gi gir1.2-webkit2-4.1 gstreamer1.0-libav`, then
+`pipx install --system-site-packages "iphone-mcp[window]"`.
+Nothing is installed on the iPhone and WebDriverAgent is not needed.
+
+**It is not Apple's iPhone Mirroring.** Apple does not offer that app in the EU. This mirror does not use, patch or
+unlock it: the picture comes from the developer service behind Xcode's Device Hub, through
+[pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which also provides the viewer. That is why it works
+in the EU. iOS decides when the screen is shared: during a phone call, or while an app uses the camera or
+microphone, the mirror cannot start and says so.
+
+**Who can see it:** the mirror listens only on your own computer (127.0.0.1), and only the link printed in the
+terminal opens it. Treat that link like a password. An [admin policy](#-teams--companies) limits agents, not the
+person at the mirror.
 
 ## 📶 Wi-Fi
 
@@ -367,6 +430,7 @@ Reports are welcome.
 | `iphone-mcp setup --prebuilt` · `--ipa FILE` | Without Xcode: download the prebuilt app / install a signed one |
 | `iphone-mcp selftest [--extended]` | Try the tools on the iPhone with harmless actions (Settings, scrolling, back); `--extended` also types into the Settings search, opens example.com and closes the browser |
 | `iphone-mcp start` · `stop` | Start / stop WebDriverAgent without an MCP client |
+| `iphone-mcp mirror [--browser] [--view-only] [--port 8770] [--udid …] [--no-open]` | Show the live iPhone screen, control it and pause the agent ([Live mirror](#-live-mirror), iOS 27) |
 | `iphone-mcp auto-unlock on` · `off` · `status` | Optional automatic unlock for test devices ([read the warning](#auto-unlock-optional-off-by-default)) |
 
 The command line speaks **12 languages**: English, 中文, हिन्दी, Español, العربية, Français, বাংলা,
@@ -453,6 +517,7 @@ their parameters and annotations**, the **CLI commands** and the **environment v
 This gives an AI agent hands on your real phone, with your accounts, messages and payment methods.
 
 - The server tells the agent to **ask before anything with real-world effect**: sending messages, purchases, payments, deleting data, changing account or security settings. Watch what it does anyway, and keep your client's tool approvals on.
+- **Pause the agent** at any time with `iphone-mcp mirror` ([Live mirror](#-live-mirror)): it can then neither see nor control the iPhone through iphone-mcp.
 - iphone-mcp never types passwords, and never a passcode unless you turn on **auto-unlock** yourself (below).
 - While WebDriverAgent runs, it listens on port 8100 on the iPhone **without authentication**. Use trusted networks only, and stop it when you're done (`iphone-mcp stop`).
 - For access from outside your network use `iphone-mcp serve --http` behind Tailscale or Cloudflare Tunnel ([Remote access](#-remote-access-support)), never port 8100 itself.

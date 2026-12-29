@@ -27,13 +27,18 @@ flowchart LR
 
 | Module | Responsibility |
 |---|---|
-| `cli.py` | Command line: `serve` (default, stdio), `serve --http`, `setup`, `doctor`, `selftest`, `start`, `stop`. |
+| `cli.py` | Command line: `serve` (default, stdio), `serve --http`, `setup`, `doctor`, `selftest`, `start`, `stop`, `mirror`, `auto-unlock`. |
 | `server.py` | The MCP server: defines the tools, validates their arguments (Pydantic schemas with ranges and fixed choices), turns them into WebDriverAgent calls and returns short text or images. Applies the admin policy. |
 | `wda.py` | Small async HTTP client for the WebDriverAgent REST API (sessions, gestures, screenshots, UI tree, apps). |
 | `connection.py` | Finds the iPhone and a working address for WebDriverAgent, in this order: `IPHONE_MCP_WDA_URL`, Xcode's CoreDevice tunnel (encrypted), usbmux port forwarding over USB; only with `IPHONE_MCP_ALLOW_PLAIN_WIFI=1` also usbmux over Wi-Fi sync and the last known Wi-Fi address, which use unencrypted HTTP. Starts WebDriverAgent when needed, restarts it after a crash, keeps the screen awake, and stops WebDriverAgent when the last server exits. |
 | `setup_wda.py` | `iphone-mcp setup`: downloads WebDriverAgent, signs it with the user's Apple developer team and builds it with Xcode, or installs a prebuilt/signed `.ipa`. |
 | `forwarder.py` | Local port forward to WebDriverAgent (usbmux route and launcher): 127.0.0.1 at a random port, and only requests whose `Host` is that address pass (against DNS rebinding from web pages). |
 | `xctest_launcher.py` | Starts WebDriverAgent without Xcode through pymobiledevice3's XCUITest service (Linux, Windows, or macOS without Xcode). |
+| `mirror.py`, `mirror_web/` | `iphone-mcp mirror`: runs pymobiledevice3's screen stream server on a random, password-protected local port and puts its own web server in front of it (127.0.0.1, link with a key, `Host`/`Origin` checks, fixed list of paths) that replaces the look of its page. |
+| `mirror_window.py` | The floating window: a process of its own that shows the mirror's page without title bar or background (pywebview). It gets the link and commands on stdin and closes when the mirror ends. |
+| `mirror_frames.py` | Measurements of each iPhone model (corners, border, camera cut-out, buttons), from which the page draws the frame. |
+| `mirror_state.py` | What the mirror and the MCP servers share through `state.json`: pause, running tool, touch positions; never typed text. `server.py` checks the pause before and after every tool call. |
+| `skills/` | The guide for AI agents (`iphone-mcp/SKILL.md`), served as `skill://iphone-mcp/SKILL.md` with the MCP skills extension (`skills/list`, `skills/get`) and printed or installed by `iphone-mcp skill`. |
 | `remote.py` | Remote mode: serves the MCP server over Streamable HTTP behind a gate that checks the shared token or OAuth access tokens, limits rates, blocks repeated failed sign-ins and writes the JSON audit log. |
 | `oauth.py` | Optional company sign-in: checks JWT access tokens against the identity provider's published keys (OAuth 2.1 resource server). |
 | `policy.py` | Optional admin policy file: allowed apps, switched-off tools, read-only mode, allowed URL prefixes. Fail-closed. |
@@ -63,7 +68,7 @@ health check → failed sign-in block → token or OAuth check → rate limit �
 | File | Content | Protection |
 |---|---|---|
 | `~/.config/iphone-mcp/http-token` | Shared token for remote mode | mode 0600, created exclusively; can be replaced by `IPHONE_MCP_TOKEN` |
-| `~/.config/iphone-mcp/wda.json`, `state.json` | Build result per iPhone; runtime state (process IDs, last Wi-Fi address) | user's config folder, no secrets |
+| `~/.config/iphone-mcp/wda.json`, `state.json` | Build result per iPhone; runtime state (process IDs, last Wi-Fi address; while a mirror is open: pause, last tool and touch position) | user's config folder, no secrets |
 | `~/.config/iphone-mcp/policy.toml` | Optional admin policy | managed by the admin |
 | Log folder (`iphone-mcp doctor` shows it) | WebDriverAgent and build logs; `remote.log` audit log | audit log mode 0600, rotated; tool arguments are never logged |
 

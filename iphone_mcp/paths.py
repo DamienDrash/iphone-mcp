@@ -59,6 +59,8 @@ def pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
         return True
+    except PermissionError:
+        return True  # it runs, as another user
     except (OSError, ValueError):
         return False
 

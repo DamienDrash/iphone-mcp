@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import math
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
@@ -28,6 +29,8 @@ class WDAClient:
         self.base_url = base_url.rstrip("/")
         self._http = httpx.AsyncClient(base_url=self.base_url, timeout=timeout)
         self._session: str | None = None
+        # Called with the points of a gesture before it runs (see mirror_state.py)
+        self.on_touch: Callable[[list[tuple[float, float]]], Awaitable[None]] | None = None
 
     async def close(self) -> None:
         await self._http.aclose()
@@ -108,7 +111,14 @@ class WDAClient:
         return bool(await self._request("GET", "/wda/locked"))
 
     # ---------- gestures ----------
+    async def _announce(self, steps: list[dict]) -> None:
+        points = [(s["x"], s["y"]) for s in steps if s["type"] == "pointerMove"]
+        # Touches outside the screen only keep it awake (see Connection._keep_awake_loop)
+        if self.on_touch is not None and all(x >= 0 and y >= 0 for x, y in points):
+            await self.on_touch(points)
+
     async def _actions(self, steps: list[dict]) -> None:
+        await self._announce(steps)
         await self.s(
             "POST",
             "/actions",
@@ -213,6 +223,7 @@ class WDAClient:
                 ],
             }
 
+        await self._announce([{"type": "pointerMove", "x": cx, "y": cy}])
         await self.s("POST", "/actions", {"actions": [finger("finger1", -1), finger("finger2", 1)]})
 
     async def find_elements(self, using: str, value: str) -> list[str]:

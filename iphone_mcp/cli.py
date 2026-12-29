@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from . import __version__, i18n, paths
 from .i18n import t
@@ -226,6 +227,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub.add_parser("start", help="start WebDriverAgent without an MCP client")
     sub.add_parser("stop", help="stop WebDriverAgent")
+    p_mirror = sub.add_parser("mirror", help="show the live iPhone screen, control it and pause the agent (iOS 27)")
+    p_mirror.add_argument("--udid", help="device UDID if several iPhones are set up")
+    p_mirror.add_argument("--port", type=int, default=8770, help="local port (default 8770)")
+    p_mirror.add_argument("--view-only", action="store_true", help="only watch and pause the agent, no touch or keys")
+    p_mirror.add_argument(
+        "--browser",
+        dest="show",
+        action="store_const",
+        const="browser",
+        default="window",
+        help="open in the browser instead of a floating window",
+    )
+    p_mirror.add_argument(
+        "--no-open", dest="show", action="store_const", const="none", help="print the link, open nothing"
+    )
+    p_skill = sub.add_parser("skill", help="print the guide for AI agents (SKILL.md), or install it for your client")
+    p_skill.add_argument("folder", nargs="?", type=Path, help="your client's folder of skills, e.g. ~/.claude/skills")
     p_unlock = sub.add_parser(
         "auto-unlock",
         help="let iphone-mcp enter the passcode when the iPhone is locked (off by default; read the warning)",
@@ -240,6 +258,14 @@ def main(argv: list[str] | None = None) -> int:
         return run(args.udid, args.team, args.bundle_id, prebuilt=args.prebuilt, ipa=args.ipa)
     if args.command == "doctor":
         return _doctor()
+    if args.command == "skill":
+        from . import skills
+
+        if args.folder:
+            print(skills.install(args.folder))
+        else:
+            sys.stdout.buffer.write(skills.text().encode())
+        return 0
     if args.command == "selftest":
         from .selftest import run as selftest
 
@@ -248,6 +274,10 @@ def main(argv: list[str] | None = None) -> int:
         return _start()
     if args.command == "stop":
         return _stop()
+    if args.command == "mirror":
+        from .mirror import run as mirror
+
+        return mirror(args.udid, args.port, args.view_only, args.show)
     if args.command == "auto-unlock":
         return _auto_unlock(args.action, args.udid)
     if args.command == "serve" and args.http:

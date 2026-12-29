@@ -29,11 +29,13 @@ dependencies = [
     "mcp>=2.3,<3",
     "pillow>=11.0.0,<14",
     "pydantic>=2.7,<3",
-    "pymobiledevice3>=11.59.0,<12",
+    "pymobiledevice3>=11.83.0,<12",
+    "pywebview>=6.2.1,<7; sys_platform == 'darwin'",  # the floating window of `iphone-mcp mirror`
     "pyjwt[crypto]>=2.15,<3",  # company sign-in (OAuth); 2.15 refuses key-set redirects and limits refetches
 ]
 
 [project.optional-dependencies]
+window = ["pywebview>=6.2.1,<7"]  # the mirror as a floating window on Linux and Windows; macOS has it anyway
 auto-unlock = ["keyring>=25.6,<26"]  # optional automatic unlock: passcode in the OS credential store
 
 [project.scripts]
@@ -86,5 +88,5 @@ warn_redundant_casts = true
 no_implicit_optional = true
 
 [[tool.mypy.overrides]]
-module = ["pymobiledevice3.*"]
+module = ["pymobiledevice3.*", "AppKit", "PyObjCTools", "webview"]
 ignore_missing_imports = true

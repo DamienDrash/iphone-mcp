@@ -1,0 +1,105 @@
+/* SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+/* Nothing but the iPhone and what floats around it. In the window the page has no background at all. */
+:root {
+  color-scheme: dark;
+  --glass: rgba(30, 31, 34, .94); --line: rgba(255, 255, 255, .14); --text: #f4f4f6; --muted: #a5a7ae;
+  --live: #30d158; --paused: #ff9f0a; --alert: #ff453a;
+}
+* { box-sizing: border-box; }
+[hidden], .hidden { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
+body { color: var(--text); font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+body.in-tab { overflow: auto; background: #131416; }
+#topbar, #left-tray, #right-tray, #bottom-row, #help-overlay { display: none; }
+#workspace, #stage-wrap { display: contents; }
+#stage { position: relative; width: max-content; margin: 0 auto; padding: 58px 66px 26px 22px; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible, textarea:focus-visible { outline: 2px solid #64a8ff; outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: default; }
+.glass { background: var(--glass); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+
+/* The device: black glass in a dark metal band; the light around it says who is at the wheel */
+#device-frame {
+  --glow: transparent; position: relative; width: max-content; line-height: 0; background: #050506;
+  box-shadow: inset 0 0 0 calc(var(--s, 1) * 3.5px) #4a4c52, inset 0 0 0 calc(var(--s, 1) * 5px) #1c1d20,
+    0 0 0 1px #0b0b0c, 0 6px 16px rgba(0, 0, 0, .4);
+}
+#device-frame::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 2px var(--glow), 0 0 16px 2px var(--glow); transition: opacity .3s;
+}
+body.live #device-frame { --glow: var(--live); }
+body.paused #device-frame { --glow: var(--paused); }
+body.live #device-frame::after { opacity: 1; animation: breathe 2s ease-in-out infinite; }
+body.paused #device-frame::after { opacity: 1; }
+@keyframes breathe { 50% { opacity: .55 } }
+#c { display: block; background: #000; outline: none; touch-action: none; cursor: default; }
+#cutout { position: absolute; background: #000; pointer-events: none; }
+#cutout.island, #cutout.hole { border-radius: 999px; }
+#cutout.notch { border-radius: 0 0 calc(var(--s, 1) * 20px) calc(var(--s, 1) * 20px); }
+#home-button { position: absolute; border-radius: 50%; border: 2px solid #3b3c41; pointer-events: none; }
+.hw { position: absolute; z-index: -1; padding: 0; border-radius: 3px; background: #55575e; }
+.hw::before { content: ""; position: absolute; inset: -7px; }
+.hw:hover { background: #a3a6af; }
+.hw:active { background: #fff; }
+#hw-tooltip { position: fixed; z-index: 60; padding: 4px 9px; border-radius: 8px; background: #000; pointer-events: none; white-space: nowrap; }
+#offline-overlay, #no-codec {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 12%; border-radius: inherit;
+  background: rgba(0, 0, 0, .7); text-align: center; line-height: 1.4; font-size: 14px; pointer-events: none;
+}
+
+/* What the agent does, right above the iPhone; in the window this is also the handle to move it */
+#capsule {
+  position: absolute; top: 12px; left: 22px; right: 66px; width: fit-content; max-width: calc(100% - 88px); margin: 0 auto;
+  height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 13px; border-radius: 17px;
+}
+.in-window :is(#capsule, #device-frame) { cursor: grab; }
+#agent-dot, #agent-line { pointer-events: none; }  /* a press on them reaches the handle */
+#agent-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #75777e; }
+.live #agent-dot { background: var(--live); }
+.paused #agent-dot { background: var(--paused); }
+#agent-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#agent-toggle { flex: none; height: 26px; padding: 0 12px; border-radius: 13px; background: rgba(255, 255, 255, .14); font-weight: 600; }
+#agent-toggle:hover { background: rgba(255, 255, 255, .24); }
+.paused #agent-toggle { background: var(--paused); color: #000; }
+
+#dock {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 22px; transition: opacity .25s;
+}
+#dock button { width: 34px; height: 34px; padding: 7px; border-radius: 50%; }
+#dock button:hover, #dock button[aria-expanded="true"] { background: rgba(255, 255, 255, .16); }
+#dock svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#dock .fill { fill: currentColor; stroke: none; }
+#dock .on { color: var(--live); }
+#dock #tool-record.on { color: var(--alert); }
+.quiet #dock { opacity: 0; pointer-events: none; }
+
+.panel { position: absolute; right: 60px; top: 50%; transform: translateY(-50%); z-index: 40; width: 216px; padding: 12px; border-radius: 20px; }
+.panel h2 { margin: 0 4px 8px; font-size: 13px; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 10px; text-align: left; }
+button.row:hover, .row button { background: rgba(255, 255, 255, .1); }
+.row span { flex: 1; }
+.row button { width: 30px; height: 26px; border-radius: 9px; }
+.row[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
+.facts { margin: 8px 8px 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#clipboard-text { display: block; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #111214; color: inherit; font: inherit; resize: none; user-select: text; -webkit-user-select: text; }
+#clipboard-image { display: block; max-width: 100%; max-height: 140px; margin-top: 8px; border-radius: 8px; }
+.clipboard-row { display: grid; gap: 6px; margin-top: 8px; }
+.clipboard-row button { min-height: 32px; border-radius: 10px; background: rgba(255, 255, 255, .12); }
+
+/* The agent's touches */
+#agent-marks { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.agent-mark {
+  position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  border: 3px solid var(--live); background: rgba(48, 209, 88, .3); animation: agent-mark 1s ease-out forwards;
+}
+@keyframes agent-mark { from { transform: scale(.5); opacity: 1 } 60% { opacity: 1 } to { transform: scale(1.2); opacity: 0 } }
+@keyframes agent-mark-still { from, 90% { opacity: 1 } to { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .agent-mark { animation-name: agent-mark-still }
+  body.live #device-frame::after { animation: none }
+}
+body.view-only :is(.hw, #home-button) { pointer-events: none; }
+body.view-only #c { pointer-events: none; }

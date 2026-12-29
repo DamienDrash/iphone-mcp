@@ -57,6 +57,7 @@ token and OAuth access tokens, the integrity of the released package.
 | Stranger on the internet or the local network | Control the phone through remote mode | Loopback binding by default; mandatory token (≥16 characters, generated with `secrets`) or OAuth; constant-time token comparison; failed sign-in blocking; rate limit; audit log |
 | Stranger on the same Wi-Fi as the iPhone | Control the phone through WebDriverAgent | WebDriverAgent runs only while needed and stops with the last server; documentation warns never to forward port 8100 |
 | Content on the screen (web page, message) | Steer the agent (prompt injection) | Server instructions to ask before real-world effects; client approvals; admin policy (`allowed_apps`, `deny_tools`, `read_only`, `allowed_urls`) |
+| Web page in the browser, or another user of the computer | See or control the phone through `iphone-mcp mirror` | Loopback only; key in the link, then an `HttpOnly`, `SameSite=Strict` cookie; `Host`, `Origin` and `Sec-Fetch-Site` checks; no framing; fixed list of paths |
 | Authenticated remote user | Exceed their role, hide their actions | Policy applies to remote mode too; per-person rate limit; audit log names the person (OAuth) |
 | Attacker on the supply chain | Ship modified code | Pinned GitHub Actions (by commit), CodeQL, zizmor, Dependabot, OpenSSF Scorecard, branch protection with required checks, Trusted Publishing with Sigstore attestations |
 
@@ -71,7 +72,11 @@ token and OAuth access tokens, the integrity of the released package.
    unencrypted Wi-Fi routes only after opt-in. WebDriverAgent's answers are parsed as data (JSON, images) only.
 4. **iphone-mcp ↔ identity provider.** Keys and metadata are fetched over HTTPS only; redirects are not
    followed.
-5. **Admin ↔ user.** The policy file is trusted configuration; it is read once at start and checked strictly.
+5. **Browser ↔ mirror.** `iphone-mcp mirror` treats every request as untrusted until it carries the cookie that the
+   printed link hands out. The stream server behind it listens on a random loopback port with a random password.
+   The floating window gives the page no access to its process; the page can ask the mirror only to resize, move,
+   pin or close the window and to save a picture or recording in Downloads under a name the mirror chooses.
+6. **Admin ↔ user.** The policy file is trusted configuration; it is read once at start and checked strictly.
 
 ## Secure design principles
 
@@ -144,3 +149,7 @@ All inputs from outside are checked against what is allowed and rejected otherwi
   assistant, not by an independent party. No independent security review has been done yet.
 - Another user account on the same Mac can reach WebDriverAgent through the local port forward while it runs
   (web pages cannot: the forward checks the `Host` header). Use a Mac only you use.
+- The pause button of `iphone-mcp mirror` binds iphone-mcp's tools, not the computer: an agent that can also run
+  programs as your user could lift the pause or reach the iPhone in another way.
+- Cookies do not distinguish ports: another web server on 127.0.0.1 that you visit in the same browser receives the
+  mirror's cookie.
