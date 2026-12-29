@@ -91,6 +91,8 @@ On Linux and Windows, WebDriverAgent starts **without Xcode** through pymobilede
 ### 🪞 Watch live and take over
 `iphone-mcp mirror` shows your **iPhone live as a floating device on your desktop**, in the frame of your model. You see what the agent does and where it taps, **pause it with one click**, and carry on yourself with mouse and keyboard. From version 1.6.0, needs iOS 27; works in the EU too ([more](#-live-mirror)).
 
+<p align="center"><img src="https://raw.githubusercontent.com/DamienDrash/iphone-mcp/main/assets/mirror.gif" alt="The live mirror of an iPhone 15 Pro Max: the edge glows green and dots show the taps while the agent calculates 128 × 42 = 5376, then it is paused and glows orange" width="300"></p>
+
 </td>
 </tr>
 </table>
@@ -251,6 +253,8 @@ iphone-mcp mirror --view-only   # watch only: no touch, no keys
 
 The mirror comes with version 1.6.0. There is no window around it, only the iPhone in the shape of your model, a capsule above it that says what the
 agent does, and a tool bar that goes away when you do not use it. Drag the frame or the capsule to move it.
+
+<p align="center"><img src="https://raw.githubusercontent.com/DamienDrash/iphone-mcp/main/assets/mirror.png" alt="Left: the agent is working, green edge, a dot marks its tap on the 4. Right: the agent is paused, orange edge and the button Resume agent" width="560"></p>
 
 - **Watch the agent:** the edge of the iPhone glows green while it works and orange while it is paused. The
   capsule names the tool it is using, and a dot shows where it taps.

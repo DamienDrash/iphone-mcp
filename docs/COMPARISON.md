@@ -50,6 +50,8 @@ Maestro Cloud ($250 per device per month) is not in the table: its cloud runs iO
 From version 1.6.0, iphone-mcp also has a [live mirror](../README.md#-live-mirror): you watch the agent on your
 computer, pause it with one click and take over with mouse and keyboard (iOS 27).
 
+<img src="../assets/mirror.png" alt="The live mirror while the agent works (green edge) and while it is paused (orange edge)" width="480">
+
 ### Sources
 
 - [mobile-mcp](https://github.com/mobile-next/mobile-mcp) · [appium-mcp](https://github.com/appium/appium-mcp) · [Appium XCUITest driver, real device setup](https://appium.github.io/appium-xcuitest-driver/latest/getting-started/device-setup/)
