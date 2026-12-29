@@ -62,6 +62,9 @@ def follow(window: Any, lines: Iterable[str]) -> None:
             drag(window)
         if command.get("close"):
             break
+    late = threading.Timer(3, os._exit, (0,))  # destroy() waits for a window that never came up
+    late.daemon = True
+    late.start()
     window.destroy()
 
 

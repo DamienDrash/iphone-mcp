@@ -508,8 +508,9 @@ def test_page_controls_its_window_and_nothing_else():
     with_front(check)
 
 
-def test_window_follows_commands_and_closes_with_the_mirror():
+def test_window_follows_commands_and_closes_with_the_mirror(monkeypatch):
     calls = []
+    monkeypatch.setattr(mirror_window.threading, "Timer", lambda *_: SimpleNamespace(start=lambda: None))
     window = SimpleNamespace(
         resize=lambda *size: calls.append(size), destroy=lambda: calls.append("closed"), on_top=False
     )
