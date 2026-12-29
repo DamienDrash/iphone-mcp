@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Pages
+
+# Builds the website (landing page and documentation, https://damiendrash.github.io/iphone-mcp/) with
+# site/build.py. Pull requests only build, which also checks every link and anchor; a push to main publishes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "docs/**"
+      - "assets/**"
+      - "iphone_mcp/__init__.py"
+      - "iphone_mcp/skills/**"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:  # the same list as above
+      - "site/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "docs/**"
+      - "assets/**"
+      - "iphone_mcp/__init__.py"
+      - "iphone_mcp/skills/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the pages show when their source last changed
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv run site/build.py  # the pinned packages it needs are named at the top of the script
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/_build
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write  # publish to GitHub Pages
+      id-token: write  # proves to Pages that the files come from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

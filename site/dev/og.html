@@ -1,0 +1,38 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+
+The picture shown when a link to the site is shared (1200 x 630). site/dev/make-assets.sh turns it into
+site/root/og.png.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iphone-mcp social picture</title>
+<style>
+  html, body { margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #312e55; color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; position: relative; }
+  .text { position: absolute; left: 80px; top: 96px; width: 660px; }
+  .capsule { display: inline-flex; align-items: center; gap: 12px; font: 600 22px ui-monospace, Menlo, monospace;
+    color: #e5e7eb; background: rgba(11, 16, 32, 0.55); border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px; padding: 12px 22px; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.28); }
+  h1 { font-size: 104px; font-weight: 800; letter-spacing: -4px; margin: 38px 0 18px; line-height: 1; }
+  p { font-size: 38px; line-height: 1.25; color: #d5d7ee; margin: 0; font-weight: 500; }
+  p b { color: #fff; }
+  .foot { position: absolute; left: 80px; bottom: 70px; font: 500 24px ui-monospace, Menlo, monospace; color: #b9bcdc; }
+  img { position: absolute; right: 70px; top: 22px; width: 372px; height: auto; }
+</style>
+</head>
+<body>
+  <div class="text">
+    <span class="capsule"><span class="dot"></span>Model Context Protocol</span>
+    <h1>iphone-mcp</h1>
+    <p>Let AI agents <b>see</b> and <b>control</b> your real iPhone.</p>
+  </div>
+  <div class="foot">Claude Code · Codex · any MCP client</div>
+  <img src="../media/mirror-poster.webp" alt="">
+</body>
+</html>
