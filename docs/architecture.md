@@ -38,6 +38,7 @@ flowchart LR
 | `mirror_window.py` | The floating window: a process of its own that shows the mirror's page without title bar or background (pywebview). It gets the link and commands on stdin and closes when the mirror ends. |
 | `mirror_frames.py` | Measurements of each iPhone model (corners, border, camera cut-out, buttons), from which the page draws the frame. |
 | `mirror_state.py` | What the mirror and the MCP servers share through `state.json`: pause, running tool, touch positions; never typed text. `server.py` checks the pause before and after every tool call. |
+| `skills/` | The guide for AI agents (`iphone-mcp/SKILL.md`), served as `skill://iphone-mcp/SKILL.md` with the MCP skills extension (`skills/list`, `skills/get`) and printed or installed by `iphone-mcp skill`. |
 | `remote.py` | Remote mode: serves the MCP server over Streamable HTTP behind a gate that checks the shared token or OAuth access tokens, limits rates, blocks repeated failed sign-ins and writes the JSON audit log. |
 | `oauth.py` | Optional company sign-in: checks JWT access tokens against the identity provider's published keys (OAuth 2.1 resource server). |
 | `policy.py` | Optional admin policy file: allowed apps, switched-off tools, read-only mode, allowed URL prefixes. Fail-closed. |

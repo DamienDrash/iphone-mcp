@@ -23,7 +23,7 @@ from mcp.types import ToolAnnotations
 from PIL import Image as PILImage
 from pydantic import BaseModel, Field
 
-from . import autounlock, mirror_state, paths
+from . import autounlock, mirror_state, paths, skills
 from . import policy as _policy
 from .connection import Connection, coredevice_devices, usbmux_devices_all
 from .wda import WDAClient, WDAConnectionError, WDAError
@@ -62,8 +62,10 @@ mcp = PausableServer(
         "If there is no connection, call iphone_start_agent first. While connected, the screen is kept from "
         "auto-locking (iphone_keep_awake). If the iPhone is locked, call iphone_lock(action='unlock'); if it still needs a "
         "passcode, the user must enter it. Ask the user before anything with real-world effect "
-        "(sending messages, purchases, payments, deleting data, changing account or security settings)."
+        "(sending messages, purchases, payments, deleting data, changing account or security settings). "
+        f"More help, with use cases: read the resource {skills.URI}."
     ),
+    extensions=[skills.Skills()],
 )
 conn = Connection()
 

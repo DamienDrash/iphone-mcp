@@ -23,7 +23,7 @@
 
 **An [MCP](https://modelcontextprotocol.io) server that gives Claude Code, OpenAI Codex and any other MCP client<br>eyes and hands on a real, physical iPhone – over a cable or Wi-Fi.**
 
-[Quick start](#-quick-start) · [Tools](#-tools) · [Live mirror](#-live-mirror) · [Wi-Fi](#-wi-fi) · [Linux & Windows](#-linux--windows) · [Reliability](#-reliability) · [Safety](#-safety) · [Teams & companies](#-teams--companies) · [Troubleshooting](#-troubleshooting) · [Comparison](docs/COMPARISON.md) · [Sponsor ❤](#-support-the-project)
+[Quick start](#-quick-start) · [Tools](#-tools) · [Guide for agents](#-guide-for-agents-skillmd) · [Live mirror](#-live-mirror) · [Wi-Fi](#-wi-fi) · [Linux & Windows](#-linux--windows) · [Reliability](#-reliability) · [Safety](#-safety) · [Teams & companies](#-teams--companies) · [Troubleshooting](#-troubleshooting) · [Comparison](docs/COMPARISON.md) · [Sponsor ❤](#-support-the-project)
 
 </div>
 
@@ -225,6 +225,21 @@ Components, data flows and trust boundaries: [docs/architecture.md](docs/archite
 | `iphone_list_devices` · `iphone_select_device` | List reachable iPhones; switch this server to another one |
 | `iphone_batch` | Up to 50 steps in one call, each checked like a single call; stops on errors or a locked phone, optional final screenshot |
 
+## 🎓 Guide for agents (SKILL.md)
+
+iphone-mcp brings a guide that teaches an AI agent how to work with an iPhone: which tool fits which job, when to ask
+you first, what to do when something fails, and typical use cases.
+
+- **Automatic:** every client gets a short version when it connects. Clients that support
+  [skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) also find the full guide by themselves.
+- **For clients with a folder of skills**, such as Claude Code, install it once:
+
+  ```bash
+  uvx iphone-mcp skill ~/.claude/skills
+  ```
+
+`uvx iphone-mcp skill` prints it, and you can [read it here](iphone_mcp/skills/iphone-mcp/SKILL.md).
+
 ## 🪞 Live mirror
 
 ```bash
@@ -244,7 +259,8 @@ agent does, and a tool bar that goes away when you do not use it. Drag the frame
   your computer could get around it, so keep your client's approvals on.
 - **Take over:** click, drag and type as on the phone; the side buttons, sound, clipboard, screenshots and
   recording are there as well. The agent does not have to be running.
-- **Keep awake:** while this switch in the tool bar is on, the iPhone does not lock itself. It ends with the mirror.
+- **Keep awake:** while this switch in the tool bar is on, the iPhone does not lock itself. It is on from the start,
+  because a locked iPhone sends no picture, and ends with the mirror.
 - **Recordings** are made of the mirrored picture, with sound if you switched it on, so keep the mirror visible.
 - **Cable or Wi-Fi:** after pairing over the cable once, it also works without it on the same network.
 

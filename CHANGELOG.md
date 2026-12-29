@@ -10,6 +10,10 @@
   While paused, every tool refuses. Sound, clipboard, screenshots, recording and a switch that keeps the iPhone
   from locking are in its tool bar. It does not use Apple's iPhone Mirroring and also works in the EU.
 
+- A guide for AI agents (`SKILL.md`): which tool fits which job, when to ask the user, what to do when something fails,
+  and use cases. Clients that support skills over MCP find it by themselves; `iphone-mcp skill ~/.claude/skills`
+  installs it for others.
+
 ### Changed
 
 - Needs pymobiledevice3 11.83.0 or newer, and on macOS pywebview for the floating window. On Linux and Windows the

@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from . import __version__, i18n, paths
 from .i18n import t
@@ -241,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     p_mirror.add_argument(
         "--no-open", dest="show", action="store_const", const="none", help="print the link, open nothing"
     )
+    p_skill = sub.add_parser("skill", help="print the guide for AI agents (SKILL.md), or install it for your client")
+    p_skill.add_argument("folder", nargs="?", type=Path, help="your client's folder of skills, e.g. ~/.claude/skills")
     p_unlock = sub.add_parser(
         "auto-unlock",
         help="let iphone-mcp enter the passcode when the iPhone is locked (off by default; read the warning)",
@@ -255,6 +258,14 @@ def main(argv: list[str] | None = None) -> int:
         return run(args.udid, args.team, args.bundle_id, prebuilt=args.prebuilt, ipa=args.ipa)
     if args.command == "doctor":
         return _doctor()
+    if args.command == "skill":
+        from . import skills
+
+        if args.folder:
+            print(skills.install(args.folder))
+        else:
+            sys.stdout.buffer.write(skills.text().encode())
+        return 0
     if args.command == "selftest":
         from .selftest import run as selftest
 

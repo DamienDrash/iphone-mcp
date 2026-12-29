@@ -4,6 +4,7 @@
 
 import asyncio
 import contextlib
+import inspect
 import json
 import os
 import re
@@ -444,7 +445,7 @@ def test_page_script_gets_its_texts():
         assert json.loads((await browser.request("GET", "/agent"))[2]) == {
             "paused": False,
             "activity": None,
-            "awake": False,
+            "awake": True,
         }
 
     with_front(check, product="iPhone16,2")
@@ -545,22 +546,50 @@ def test_window_saves_pictures_and_recordings_in_downloads(monkeypatch, tmp_path
 
 
 # ---------------------------------------------------------------- keep awake, frames, page
-def test_keep_awake_presses_a_harmless_key_until_switched_off(monkeypatch):
+def test_keep_awake_switch_holds_and_releases_the_iphone(monkeypatch):
     monkeypatch.setattr(mirror, "KEEP_AWAKE_INTERVAL", 0.01)
+    log = []
+
+    class Assertions:
+        def __init__(self, rsd):
+            if not log:
+                log.append("failed")
+                raise OSError("first attempt fails")
+
+        async def __aenter__(self):
+            log.append("open")
+            return self
+
+        async def __aexit__(self, *_):
+            log.append("closed")
+
+        @contextlib.asynccontextmanager
+        async def create_power_assertion(self, kind, name, timeout):
+            log.append(kind)
+            yield
+
+    monkeypatch.setattr(mirror, "PowerAssertionService", Assertions)
+
+    async def until(condition):
+        for _ in range(300):
+            if condition():
+                return
+            await asyncio.sleep(0.01)
+        pytest.fail(str(log))
 
     async def check(front, browser, up):
         await browser.sign_in()
-        await browser.request("POST", "/awake/on")
-        assert json.loads((await browser.request("GET", "/agent"))[2])["awake"] is True
-        while len(up.seen) < 6:
-            await asyncio.sleep(0.01)
+        task = asyncio.create_task(front.hold_awake(None))
+        await until(lambda: log.count("PreventUserIdleSystemSleep") > 2)  # on from the start, and renewed
         await browser.request("POST", "/awake/off")
+        await until(lambda: log[-1] == "closed")
         assert json.loads((await browser.request("GET", "/agent"))[2])["awake"] is False
+        count = len(log)
         await asyncio.sleep(0.05)
-        count = len(up.seen)
-        await asyncio.sleep(0.05)
-        keys = [json.loads(body)["usages"] for *_, body in up.seen]
-        assert len(up.seen) == count and keys[:4] == [mirror.AWAKE_KEY, [], mirror.AWAKE_KEY, []] and keys[-1] == []
+        assert len(log) == count
+        await browser.request("POST", "/awake/on")
+        await until(lambda: log.count("open") == 2)
+        task.cancel()
 
     with_front(check, view_only=True)
 
@@ -591,4 +620,5 @@ def test_viewer_of_pymobiledevice3_has_what_our_page_builds_on():
     for name in ("let zoom", "let visualRotation", "let audioActive", "new AudioContext(", "audioCtx.destination"):
         assert name in script
     assert '<link rel="stylesheet" href="/viewer.css">' in html
+    assert "create_task(self._keep_awake_loop())" in inspect.getsource(screen_stream.ScreenStreamServer.serve)
     assert "/viewer.css" not in mirror.page(html.encode()).decode()
