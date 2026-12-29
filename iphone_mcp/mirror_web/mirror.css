@@ -34,7 +34,8 @@ body.paused #device-frame { --glow: var(--paused); }
 body.live #device-frame::after { opacity: 1; animation: breathe 2s ease-in-out infinite; }
 body.paused #device-frame::after { opacity: 1; }
 @keyframes breathe { 50% { opacity: .55 } }
-#c { display: block; background: #000; outline: none; touch-action: none; cursor: default; }
+/* will-change: without a layer of its own, WebKit shows the picture's square corners as a shadow behind the frame */
+#c { display: block; background: #000; outline: none; touch-action: none; cursor: default; will-change: transform; }
 #cutout { position: absolute; background: #000; pointer-events: none; }
 #cutout.island, #cutout.hole { border-radius: 999px; }
 #cutout.notch { border-radius: 0 0 calc(var(--s, 1) * 20px) calc(var(--s, 1) * 20px); }
