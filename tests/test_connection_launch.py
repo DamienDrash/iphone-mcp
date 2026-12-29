@@ -514,6 +514,46 @@ def test_start_wda_gives_up_after_four_exits(xcodebuild, monkeypatch):
     assert "Testing failed: cable" in str(e.value)
 
 
+def test_start_wda_keeps_only_the_latest_test_results(xcodebuild, monkeypatch):
+    old = paths.wda_run_dir(UDID) / "Logs" / "Test" / "old.xcresult"
+    other = paths.wda_run_dir("OTHER-IPHONE") / "Logs"
+    old.mkdir(parents=True)
+    other.mkdir(parents=True)
+    never_connects(xcodebuild, monkeypatch)
+    with pytest.raises(WDAError, match="not ready"):
+        asyncio.run(xcodebuild.start_wda(timeout=0.05))
+    cmd = FakeProc.launched[0]
+    assert cmd[cmd.index("-derivedDataPath") + 1] == str(paths.wda_run_dir(UDID))
+    assert not old.exists() and other.exists()
+
+
+@pytest.mark.parametrize("exits", [True, False])
+@pytest.mark.parametrize("own", [True, False], ids=["own", "started-by-another-process"])
+def test_stop_wda_clears_the_test_results_once_xcodebuild_is_gone(xcodebuild, monkeypatch, own, exits):
+    results = paths.wda_run_dir(UDID)
+    results.mkdir(parents=True)
+    signalled = []
+    monkeypatch.setattr(connection.os, "killpg", lambda pid, sig: signalled.append(pid), raising=False)
+
+    def gone():
+        return bool(signalled) and exits
+
+    if own:
+        xcodebuild._proc = SimpleNamespace(pid=77, poll=lambda: 0 if gone() else None)
+    else:
+        paths.update_device_state(UDID, wda_pid=77)
+        monkeypatch.setattr(paths, "pid_alive", lambda pid: not gone())
+        monkeypatch.setattr(paths, "process_name", lambda pid: "xcodebuild")
+    assert asyncio.run(xcodebuild.stop_wda()) == "WebDriverAgent stopped."
+    assert signalled == [77]
+    assert results.exists() is not exits
+
+
+def test_wda_run_dir_is_always_one_folder_below_its_parent(isolated_paths):
+    for udid in (UDID, "..", "../../x", "/etc"):
+        assert paths.wda_run_dir(udid).resolve().parent == paths.WDA_RUNS.resolve()
+
+
 def test_start_wda_times_out(xcodebuild, monkeypatch):
     never_connects(xcodebuild, monkeypatch)
     with pytest.raises(WDAError, match="not ready after 0s"):
@@ -670,16 +710,13 @@ def test_stop_wda_stops_runner_started_without_xcode(isolated_paths, monkeypatch
     assert xct.stopped and client.closed and c._xct is None and c.client is None
 
 
-def test_stop_wda_falls_back_to_kill_without_killpg(isolated_paths, monkeypatch):
+def test_stop_wda_falls_back_to_kill_without_killpg(isolated_paths, monkeypatch, fast_sleep):
     killed = []
     monkeypatch.delattr(connection.os, "killpg", raising=False)
     monkeypatch.setattr(connection.os, "kill", lambda pid, sig: killed.append(pid))
     c = new_conn(monkeypatch, IPHONE_MCP_UDID=UDID)
 
-    def wait(timeout=None):
-        raise subprocess.TimeoutExpired("xcodebuild", timeout)
-
-    c._proc = SimpleNamespace(pid=4321, poll=lambda: None, wait=wait)
+    c._proc = SimpleNamespace(pid=4321, poll=lambda: None)
     assert asyncio.run(c.stop_wda()) == "WebDriverAgent stopped."
     assert killed == [4321] and c._proc is None
     assert paths.device_state(UDID)["wda_pid"] is None
@@ -717,7 +754,7 @@ def test_process_name_reads_ps(monkeypatch):
     assert paths.process_name(42) is None
 
 
-def test_stop_wda_ignores_a_process_that_is_already_gone(isolated_paths, monkeypatch):
+def test_stop_wda_ignores_a_process_that_is_already_gone(isolated_paths, monkeypatch, fast_sleep):
     def gone(pid, sig):
         raise ProcessLookupError(pid)
 

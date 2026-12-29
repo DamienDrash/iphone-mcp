@@ -423,7 +423,7 @@ iphone-mcp writes files only to these places, never to your project:
 | What | macOS | Linux / Windows |
 |---|---|---|
 | Config | `~/.config/iphone-mcp/` | `~/.config/iphone-mcp/` |
-| WebDriverAgent source and builds | `~/Library/Application Support/iphone-mcp/` | `~/.local/share/iphone-mcp/` |
+| WebDriverAgent source, builds and test results of the running agent | `~/Library/Application Support/iphone-mcp/` | `~/.local/share/iphone-mcp/` |
 | Logs | `~/Library/Logs/iphone-mcp/` | `~/.local/share/iphone-mcp/logs/` |
 
 ## 🔁 Reliability

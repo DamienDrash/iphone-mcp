@@ -7,6 +7,8 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -28,6 +30,7 @@ STATE_FILE = CONFIG_DIR / "state.json"  # runtime state per iPhone: last Wi-Fi I
 WDA_FILE = CONFIG_DIR / "wda.json"  # result of `iphone-mcp setup`, per iPhone
 WDA_SRC = DATA_DIR / "WebDriverAgent"
 WDA_DERIVED = DATA_DIR / "DerivedData"
+WDA_RUNS = DATA_DIR / "TestRuns"  # what xcodebuild records while WebDriverAgent runs; see wda_run_dir()
 WDA_LOG = LOG_DIR / "wda.log"  # runtime log while no UDID is known; see wda_log()
 BUILD_LOG = LOG_DIR / "build.log"
 
@@ -150,6 +153,16 @@ def _legacy_state(data: dict) -> dict:
 def wda_log(udid: str | None) -> Path:
     """Runtime log of the xcodebuild that runs WebDriverAgent on this iPhone (one log per iPhone)."""
     return LOG_DIR / f"wda-{udid}.log" if udid else WDA_LOG
+
+
+def wda_run_dir(udid: str) -> Path:
+    """Where xcodebuild puts its test results for this iPhone. Without it they pile up in Xcode's DerivedData."""
+    return WDA_RUNS / re.sub(r"[^A-Za-z0-9_-]", "_", udid)  # one plain folder name: clear_wda_run() deletes it
+
+
+def clear_wda_run(udid: str) -> None:
+    """Delete the results of the last run (they can grow to hundreds of MB); the text log stays."""
+    shutil.rmtree(wda_run_dir(udid), ignore_errors=True)
 
 
 def device_state(udid: str | None) -> dict:

@@ -69,6 +69,7 @@ def config(monkeypatch, tmp_path):
     monkeypatch.setattr(paths, "STATE_FILE", tmp_path / "state.json")
     monkeypatch.setattr(paths, "WDA_FILE", tmp_path / "wda.json")
     monkeypatch.setattr(paths, "LOG_DIR", tmp_path / "logs")
+    monkeypatch.setattr(paths, "WDA_RUNS", tmp_path / "TestRuns")
     monkeypatch.setattr(paths, "WDA_LOG", tmp_path / "logs" / "wda.log")
     monkeypatch.delenv("IPHONE_MCP_UDID", raising=False)
     monkeypatch.delenv("IPHONE_MCP_LAUNCHER", raising=False)
@@ -101,7 +102,7 @@ def test_stop_wda_only_touches_its_own_iphone(config, monkeypatch):
     killed = []
     monkeypatch.setattr(connection.os, "killpg", lambda pid, sig: killed.append(pid), raising=False)
     monkeypatch.setattr(connection.os, "kill", lambda pid, sig: killed.append(pid))
-    monkeypatch.setattr(paths, "pid_alive", lambda pid: True)
+    monkeypatch.setattr(paths, "pid_alive", lambda pid: pid not in killed)
     paths.update_device_state(UDID_A, wda_pid=111)
     paths.update_device_state(UDID_B, wda_pid=222)
 

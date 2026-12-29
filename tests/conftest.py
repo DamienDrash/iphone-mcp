@@ -37,6 +37,7 @@ def isolated_paths(monkeypatch, tmp_path) -> Path:
     monkeypatch.setattr(paths, "WDA_FILE", config / "wda.json")
     monkeypatch.setattr(paths, "WDA_SRC", data / "WebDriverAgent")
     monkeypatch.setattr(paths, "WDA_DERIVED", data / "DerivedData")
+    monkeypatch.setattr(paths, "WDA_RUNS", data / "TestRuns")
     monkeypatch.setattr(paths, "WDA_LOG", logs / "wda.log")
     monkeypatch.setattr(paths, "BUILD_LOG", logs / "build.log")
     monkeypatch.setattr(setup_wda, "UNSIGNED_IPA", data / "WebDriverAgentRunner-unsigned.ipa")

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- Starting WebDriverAgent with Xcode no longer leaves a new folder with test results in Xcode's DerivedData each time
+  (one reached 484 MB). They now go to one folder per iPhone in iphone-mcp's own data directory, which is emptied
+  at the next start and when the agent stops. Folders from earlier versions stay: with no agent running, you can
+  delete `~/Library/Developer/Xcode/DerivedData/WebDriverAgent-*`.
+
 ## 1.5.0 – 2026-12-27 · update notice
 
 `iphone-mcp doctor` now tells you about new versions; tools and parameters are unchanged, existing agents and prompts
