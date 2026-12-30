@@ -58,12 +58,52 @@ GOOGLE_SITE_VERIFICATION = "2ECpJujWOnPQMiJ5hYfD0oTC7qByS4a-7PT4LCJXKa8"
 BING_SITE_VERIFICATION = "E25F98B75408FB595A8781E6AA0617C4"
 
 LANDING_TITLE = "iphone-mcp: MCP server to control a real iPhone with AI agents"
+# The landing page is a dark studio in both system settings; the documentation follows the system.
+THEME_LANDING = '<meta name="theme-color" content="#0b0b0d">'
+THEME_DOCS = (
+    '<meta name="theme-color" content="#f5f2ea" media="(prefers-color-scheme: light)">\n'
+    '<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">'
+)
+# Sets the class that switches the landing page from the still document to the scroll film, before the
+# first paint. site/static/landing.js takes it away again if the film cannot be played.
+MOTION_SWITCH = (
+    '<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&window.createImageBitmap)'
+    'document.documentElement.classList.add("motion")</script>'
+)
+# The first two files of the film, fetched early so the phone is there with the first paint (both as "fetch":
+# that is how landing.js asks for them, and a preload of another kind would be fetched a second time). The media queries
+# are those of landing.css and landing.js: the upright cut for narrow or tall windows, the wide cut otherwise.
+FILM_PRELOAD = "\n".join(
+    f'<link rel="preload" href="{BASE_PATH}media/film/{cut}/{name}" as="{kind}"{extra} media="{media}">'
+    for cut, media in (
+        ("m", "(max-width: 760px), (max-aspect-ratio: 4/5)"),
+        ("d", "(min-width: 761px) and (min-aspect-ratio: 4/5)"),
+    )
+    for name, kind, extra in (("track.json", "fetch", " crossorigin"), ("first.webp", "fetch", " crossorigin"))
+)
+# The headings' cut of the typeface: on the landing page it sets the largest text of the first view.
+CASUAL_PRELOAD = f'<link rel="preload" href="{BASE_PATH}static/fonts/recursive-casual.woff2" as="font" type="font/woff2" crossorigin>'
+# The first picture of the recording on the phone's display: the largest picture of the first view.
+POSTER_PRELOAD = (
+    f'<link rel="preload" href="{BASE_PATH}media/screen-poster.webp" as="image" '
+    'media="(prefers-reduced-motion: no-preference)">'
+)
+# The capsule of the live mirror, rebuilt for the page: it says who is scrolling and pauses the page's agent.
+WHO_CAPSULE = (
+    '<div class="who" id="who" hidden><span class="capsule-dot" aria-hidden="true"></span>'
+    '<span class="who-text" id="who-text" role="status">you · scroll</span>'
+    '<button class="capsule-btn" type="button" data-agent-toggle>Pause agent</button></div>'
+)
+MODEL_NOTE = (
+    '<p class="fine">The phone on the start page is a generic 3D model made for it. It carries no logo, its chip '
+    "markings are invented, and it is not a teardown of any real product. The recordings on its display are real.</p>"
+)
 LANDING_DESCRIPTION = (
     "Free, open-source MCP server that lets Claude Code, Codex and other AI agents see and control "
     "a real iPhone over USB or Wi-Fi. No jailbreak, no account, no cloud."
 )
 OG_IMAGE = "og.png"  # 1200 x 630, made by site/dev/make-assets.sh
-OG_IMAGE_ALT = "iphone-mcp: let AI agents see and control your real iPhone. Beside it the live mirror of an iPhone."
+OG_IMAGE_ALT = "iphone-mcp gives your AI agent eyes and hands on a real iPhone. Beside it a titanium phone taken apart into its layers."
 
 
 class BuildError(Exception):
@@ -930,6 +970,10 @@ def source_links(page: Page) -> str:
     return " and ".join(links)
 
 
+# What the shared template gets on every page that is not the landing page.
+PLAIN_PAGE = {"theme": THEME_DOCS, "head_extra": "", "header_extra": "", "foot_extra": ""}
+
+
 def build_docs(common: dict[str, str]) -> None:
     base = (SITE / "templates" / "base.html").read_text(encoding="utf-8")
     doc = (SITE / "templates" / "doc.html").read_text(encoding="utf-8")
@@ -993,6 +1037,7 @@ def build_docs(common: dict[str, str]) -> None:
                     "body_class": "docs",
                     "menu_link": '<a class="menu-link" href="#doc-nav">Menu</a>',
                     "main": main,
+                    **PLAIN_PAGE,
                 },
             ),
         )
@@ -1037,6 +1082,7 @@ def build_docs(common: dict[str, str]) -> None:
                 "body_class": "docs",
                 "menu_link": '<a class="menu-link" href="#doc-nav">Menu</a>',
                 "main": main,
+                **PLAIN_PAGE,
             },
         ),
     )
@@ -1115,6 +1161,11 @@ def build_landing(common: dict[str, str]) -> None:
                 "body_class": "landing",
                 "menu_link": "",
                 "main": main,
+                "theme": THEME_LANDING,
+                "head_extra": f'{CASUAL_PRELOAD}\n{POSTER_PRELOAD}\n<link rel="stylesheet" href="{common["landing_css"]}">\n{MOTION_SWITCH}\n'
+                f'<script src="{common["landing_js"]}" defer></script>\n{FILM_PRELOAD}',
+                "header_extra": WHO_CAPSULE,
+                "foot_extra": MODEL_NOTE,
             },
         ),
     )
@@ -1128,7 +1179,10 @@ def build_extras(common: dict[str, str]) -> None:
         '<meta name="description" content="This page does not exist. Go to the iphone-mcp documentation.">\n'
         '<meta name="robots" content="noindex">'
     )
-    write("404.html", fill(base, common | {"head": head, "body_class": "plain", "menu_link": "", "main": main}))
+    write(
+        "404.html",
+        fill(base, common | {"head": head, "body_class": "plain", "menu_link": "", "main": main} | PLAIN_PAGE),
+    )
 
     landing_modified = last_modified(["README.md", "site/pages/index.html", "iphone_mcp/__init__.py"])
     docs_modified = max(p.modified for p in PAGES)
@@ -1182,12 +1236,13 @@ def copy_static() -> dict[str, str]:
     """Copy style, script, pictures and root files; style and script get their hash in the name."""
     names: dict[str, str] = {}
     (OUT / "static").mkdir(parents=True)
-    for name in ("site.css", "site.js"):
+    for name in ("site.css", "site.js", "landing.css", "landing.js"):
         data = (SITE / "static" / name).read_bytes()
         stem, ext = name.rsplit(".", 1)
         hashed = f"{stem}.{hashlib.sha256(data).hexdigest()[:10]}.{ext}"
         (OUT / "static" / hashed).write_bytes(data)
         names[name] = f"{BASE_PATH}static/{hashed}"
+    shutil.copytree(SITE / "static" / "fonts", OUT / "static" / "fonts")  # the stylesheet names the font by this path
     shutil.copytree(SITE / "media", OUT / "media", ignore=shutil.ignore_patterns("sources.json"))
     for item in sorted((SITE / "root").iterdir()):  # favicons, social picture; also the place for other root files
         shutil.copy2(item, OUT / item.name)
@@ -1307,6 +1362,8 @@ def main() -> int:
             "base": BASE_PATH,
             "css": static["site.css"],
             "js": static["site.js"],
+            "landing_css": static["landing.css"],
+            "landing_js": static["landing.js"],
             "version": version,
             "repo": REPO_URL,
             "pypi": PYPI_URL,

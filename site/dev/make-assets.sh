@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Makes the small films and pictures of the website from the originals in assets/ and writes them to
-# site/media and site/root. Run it after assets/mirror.gif, assets/demo.gif or assets/mirror.png changed
+# site/media and site/root (the frames of the landing page's film are made separately, see site/dev/README.md).
+# Run it after assets/mirror.gif, assets/demo.gif or assets/mirror.png changed
 # (site/build.py notices and says so), then commit the result.
 # Needs ffmpeg (with libx264 and libwebp) and Google Chrome or Chromium; neither is needed to build the site.
 # Usage: site/dev/make-assets.sh        (FFMPEG=/path/to/ffmpeg and CHROME=/path/to/chrome override the search)
@@ -30,6 +31,15 @@ done
 "$ffmpeg" -loglevel error -y -ss 4 -i assets/mirror.gif -frames:v 1 -c:v libwebp -quality 82 "$media/mirror-poster.webp"
 "$ffmpeg" -loglevel error -y -ss 11 -i "$media/demo.mp4" -frames:v 1 -c:v libwebp -quality 82 "$media/demo-poster.webp"
 "$ffmpeg" -loglevel error -y -i assets/mirror.png -vf scale=1120:-1:flags=lanczos -c:v libwebp -quality 84 "$media/mirror-states.webp"
+
+# The same recording cut down to the display alone: the landing page plays it on the display of the phone in its
+# film. The still is the picture the film's own display shows (the left phone of assets/mirror.png, as in
+# site/dev/film/README.md), so the two can be cross-faded.
+"$ffmpeg" -loglevel error -y -i assets/mirror.gif -an -movflags +faststart -pix_fmt yuv420p \
+  -vf "crop=343:744:37:66,scale=472:1024:flags=lanczos" -c:v libx264 -preset veryslow -crf 25 -r 15 "$media/screen.mp4"
+"$ffmpeg" -loglevel error -y -i "$media/screen.mp4" -frames:v 1 -c:v libwebp -quality 80 "$media/screen-poster.webp"
+"$ffmpeg" -loglevel error -y -i assets/mirror.png -vf "crop=688:1492:106:204,scale=472:1024:flags=lanczos" \
+  -frames:v 1 -c:v libwebp -quality 86 "$media/screen-still.webp"
 
 # The picture for shared links and the icons, drawn by the browser from site/dev/*.html.
 shot() {  # shot <page> <width> <height> <output>

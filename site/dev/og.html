@@ -3,7 +3,8 @@
 SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
 SPDX-License-Identifier: GPL-3.0-or-later
 
-The picture shown when a link to the site is shared (1200 x 630). site/dev/make-assets.sh turns it into
+The picture shown when a link to the site is shared (1200 x 630), in the look of the landing page: the dark
+studio, the open phone from the film, Recursive in its "casual" voice. site/dev/make-assets.sh turns it into
 site/root/og.png.
 -->
 <html lang="en">
@@ -11,28 +12,30 @@ site/root/og.png.
 <meta charset="utf-8">
 <title>iphone-mcp social picture</title>
 <style>
+  @font-face { font-family: "Recursive"; src: url("../static/fonts/recursive-text.woff2") format("woff2"); font-weight: 300 1000; }
+  @font-face { font-family: "Recursive Casual"; src: url("../static/fonts/recursive-casual.woff2") format("woff2"); font-weight: 700 900; }
   html, body { margin: 0; }
-  body { width: 1200px; height: 630px; overflow: hidden; background: #312e55; color: #fff;
-    font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; position: relative; }
-  .text { position: absolute; left: 80px; top: 96px; width: 660px; }
-  .capsule { display: inline-flex; align-items: center; gap: 12px; font: 600 22px ui-monospace, Menlo, monospace;
-    color: #e5e7eb; background: rgba(11, 16, 32, 0.55); border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 999px; padding: 12px 22px; }
-  .dot { width: 13px; height: 13px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.28); }
-  h1 { font-size: 104px; font-weight: 800; letter-spacing: -4px; margin: 38px 0 18px; line-height: 1; }
-  p { font-size: 38px; line-height: 1.25; color: #d5d7ee; margin: 0; font-weight: 500; }
-  p b { color: #fff; }
-  .foot { position: absolute; left: 80px; bottom: 70px; font: 500 24px ui-monospace, Menlo, monospace; color: #b9bcdc; }
-  img { position: absolute; right: 70px; top: 22px; width: 372px; height: auto; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #0b0b0d; color: #f2ecdf; position: relative;
+    font-family: "Recursive", system-ui, sans-serif; }
+  body::before { content: ""; position: absolute; inset: 0; background: radial-gradient(55% 50% at 74% 108%, #2a2a33 0, #0b0b0d00 72%); }
+  .text { position: absolute; left: 72px; top: 66px; width: 600px; }
+  .who { display: inline-flex; align-items: center; gap: 12px; font: 600 22px "Recursive"; font-variation-settings: "MONO" 1, "CASL" 0;
+    background: #1a1a1f; border: 1px solid #ffffff2a; border-radius: 999px; padding: 10px 20px; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; background: #62d26f; box-shadow: 0 0 14px #62d26f; }
+  h1 { font-size: 66px; font-weight: 800; letter-spacing: -1.5px; margin: 34px 0 22px; line-height: 1.02;
+    font-family: "Recursive Casual", "Recursive", sans-serif; }
+  p { font-size: 27px; line-height: 1.3; color: #b9b4a8; margin: 0; font-weight: 500; }
+  .foot { position: absolute; left: 72px; bottom: 56px; font: 600 23px "Recursive"; font-variation-settings: "MONO" 1, "CASL" 0; color: #f2ecdf; }
+  img { position: absolute; right: -78px; top: 44px; width: 668px; height: auto; }
 </style>
 </head>
 <body>
+  <img src="../media/still-apart.webp" alt="">
   <div class="text">
-    <span class="capsule"><span class="dot"></span>Model Context Protocol</span>
-    <h1>iphone-mcp</h1>
-    <p>Let AI agents <b>see</b> and <b>control</b> your real iPhone.</p>
+    <span class="who"><span class="dot"></span>agent · tap</span>
+    <h1>Eyes and hands on a real iPhone, for your AI agent.</h1>
+    <p>Free, open-source MCP server for Claude Code, Codex and any MCP client.</p>
   </div>
-  <div class="foot">Claude Code · Codex · any MCP client</div>
-  <img src="../media/mirror-poster.webp" alt="">
+  <div class="foot">iphone-mcp</div>
 </body>
 </html>

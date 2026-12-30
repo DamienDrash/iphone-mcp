@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- Website: a new landing page. A rendered phone comes apart and goes back together as you scroll, the real
+  recording of the live mirror plays on its display, and the page can be handed to an "agent" that scrolls it and
+  stops at any touch. Without motion (or JavaScript) it is a still document with the same text. The documentation
+  pages got the matching header, footer, colours and typeface (Recursive, SIL OFL 1.1).
+
 ## 1.6.0 – 2026-12-29 · live mirror, guide for AI agents
 
 Watch the agent on a floating iPhone, pause it and take over; tools and parameters are unchanged, existing agents and

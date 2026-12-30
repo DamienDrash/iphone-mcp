@@ -4,16 +4,41 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 The landing page, written by hand. Names in double curly brackets are filled in by site/build.py. Every line inside
 <pre class="cmd"> must stand word for word in README.md, or the build stops.
+
+All text is plain HTML and reads top to bottom without JavaScript. With JavaScript, and unless the visitor asked
+for less motion, landing.js turns the chapters marked data-pin into pinned scenes and plays the film
+(site/media/film) behind them: data-film names the film's key frames a section runs through, data-film-at
+where in a pinned section each key is reached (a key named twice holds the film on that frame: there the page
+shows the larger render of it), data-at when a block of copy is up.
 -->
+
+<!-- The film: frames drawn on canvases, the real recording laid on the display, the glowing edge behind. -->
+<div class="flood" id="flood" aria-hidden="true"><span class="stateword" id="stateword"></span></div>
+<div class="film" id="film" aria-hidden="true">
+  <div class="film-fit" id="film-fit">
+    <div class="film-glow" id="film-glow"></div>
+    <canvas id="film-canvas" width="1600" height="1000"></canvas>
+    <canvas id="film-sharp" width="16" height="10"></canvas>
+    <div class="film-word" id="film-word"></div>
+    <div class="film-screen" id="film-screen">
+      <video id="film-video" muted loop playsinline preload="none" poster="{{base}}media/screen-poster.webp" tabindex="-1"></video>
+      <img id="film-still" src="{{base}}media/screen-still.webp" alt="" width="472" height="1024" decoding="async" loading="lazy">
+    </div>
+  </div>
+</div>
+<div class="scrim" aria-hidden="true"></div>
+<div class="edge" id="edge" aria-hidden="true"></div>
+<!-- Beside the reference half the phone keeps the place: its capsule names the chapter and how far through it. -->
+<div class="rail" id="rail" aria-hidden="true"><span class="capsule-dot"></span><span id="rail-text"></span><i id="rail-bar"></i></div>
+
 <main id="main">
 
-<section class="hero">
-  <div class="hero-text">
-    <p class="capsule"><span class="dot go" aria-hidden="true"></span>MCP server · version {{version}} · free</p>
-    <h1>Give your AI agent eyes and hands on a real iPhone</h1>
-    <p class="lede">iphone-mcp is an MCP server for Claude Code, OpenAI Codex and any other MCP client. The agent
-    reads the screen, taps, types and swipes on your own physical iPhone, over a cable or Wi-Fi.
-    No jailbreak, no account, no cloud.</p>
+<section class="hero" id="top" data-film="hero">
+  <div class="col">
+    <p class="opener display"><span class="opener-arrow" aria-hidden="true">↑</span> Somebody is scrolling this page.</p>
+    <h1>iphone-mcp gives your AI agent eyes and hands on a real iPhone.</h1>
+    <p class="lede">Right now that somebody is you. On your iPhone it could be Claude Code, OpenAI Codex or any
+    other MCP client, over a cable or Wi-Fi. Free and open source. No jailbreak, no account, no cloud.</p>
     <div class="term">
       <p class="term-title">On a Mac with Xcode, iPhone connected</p>
       <pre class="cmd"><code>uvx iphone-mcp doctor
@@ -26,48 +51,203 @@ claude mcp add iphone -s user -- uvx iphone-mcp</code></pre>
       <a class="btn" href="{{repo}}">GitHub</a>
     </p>
     <p class="hint">On Linux or Windows? It starts without Xcode. <a href="#platforms">See what works where.</a></p>
+    <p class="credit">The phone is a 3D model. What plays on its display is real: the live mirror of an
+    iPhone 15 Pro Max, recorded while an agent works out 128 × 42. Keep scrolling: we take the phone apart
+    and look for the hands.</p>
   </div>
-  <figure class="stage">
-    <video class="loop" width="418" height="852" muted loop playsinline controls preload="none"
+  <figure class="still">
+    <img src="{{base}}media/still-phone.webp" width="560" height="1000" loading="lazy" alt="A titanium phone seen from the front, showing the Calculator with 128 × 4 on its display. A green ring marks a tap on the 4.">
+  </figure>
+</section>
+
+<section class="chapter" id="touch" data-pin data-film="hero:keys:keys:edge:port:port" data-film-at="0:0.346:0.481:0.712:0.904:1">
+  <div class="pin">
+    <div class="col beats">
+      <div class="beat" data-at="0:0.615">
+        <h2 class="display">An iPhone speaks exactly one language: touch.</h2>
+        <ul class="gestures" data-lights>
+          <li>Tap.</li><li>Double-tap.</li><li>Long-press.</li><li>Swipe.</li><li>Scroll.</li>
+          <li>Drag and drop.</li><li>Pinch.</li><li>Type.</li>
+        </ul>
+      </div>
+      <div class="beat" data-at="0.615:1">
+        <p class="display second">Where do the hands go?</p>
+        <p>Every app on it waits for a hand. So before an agent can use your phone, somebody has to answer
+        an awkward question. There is a port for a cable. There is no port for a hand.</p>
+      </div>
+    </div>
+  </div>
+  <figure class="still">
+    <img src="{{base}}media/still-keys.webp" width="1000" height="625" loading="lazy" alt="The Calculator keys on the display, close up, with a green ring on the 4.">
+  </figure>
+</section>
+
+<section class="chapter apart" id="apart" data-pin data-film="port:port:seam:half:apart:apart:word:word:hands:lift1:lift1:lift2:lift2:board:board:behind:behind" data-film-at="0:0.0108:0.0753:0.1183:0.1613:0.2366:0.2903:0.3978:0.4462:0.5108:0.5806:0.6344:0.6989:0.7957:0.8602:0.9409:1">
+  <div class="pin">
+    <div class="col beats">
+      <div class="beat" data-at="0:0.156">
+        <h2 class="display">So we took one apart.</h2>
+        <p>Scroll gently. Scroll back up and it goes together again.</p>
+      </div>
+      <div class="beat" data-at="0.156:0.25">
+        <p class="display second">Glass. Display. Battery. Logic board. Three cameras.</p>
+        <p><span class="count"><span id="part-count">19</span> parts</span> in this model. We looked at every one.</p>
+      </div>
+      <div class="beat low" data-at="0.25:0.43">
+        <p class="display second">Not one of them is a hand.</p>
+      </div>
+      <div class="beat" data-at="0.43:0.495">
+        <p class="display second">The hands were never inside the phone.</p>
+        <p>They always came from outside. Which means they do not have to be yours. What an agent needs is
+        already in there:</p>
+      </div>
+      <div class="beat cap" data-at="0.495:0.591" data-part="USBCPort">
+        <h3 class="display third">It stays connected.</h3>
+        <p>iphone-mcp picks the route itself: the encrypted Xcode tunnel over cable or Wi-Fi, then usbmux
+        over the cable. If the cable drops out, it reconnects over Wi-Fi.</p>
+      </div>
+      <div class="beat cap" data-at="0.591:0.705" data-part="Battery">
+        <h3 class="display third">It stays awake.</h3>
+        <p>While an agent is connected the screen does not auto-lock, and no setting on the phone is changed
+        for that. If WebDriverAgent crashes, the next call restarts it and tries once more.</p>
+      </div>
+      <div class="beat cap" data-at="0.775:0.875">
+        <h3 class="display third">Your device, your signature.</h3>
+        <p>One helper app, WebDriverAgent, is built and signed with your own Apple ID (a free one works) and
+        passes the touches in. It is the same XCUITest-based agent that Appium uses.</p>
+      </div>
+      <div class="beat" data-at="0.925:1">
+        <p class="display second">iphone-mcp adds no part.</p>
+        <p>No jailbreak, no third-party cloud. Device traffic stays between your computer and your phone.</p>
+      </div>
+    </div>
+    <ul class="parts" id="parts">
+      <li data-part="CoverGlass">Cover glass</li>
+      <li data-part="OLEDPanel">Display</li>
+      <li data-part="HeatSpreader">Heat spreader</li>
+      <li data-part="Frame">Titanium frame</li>
+      <li data-part="LogicBoard">Logic board</li>
+      <li data-part="Battery">Battery</li>
+      <li data-part="CameraModule">Cameras</li>
+      <li data-part="WirelessCoil">Charging coil</li>
+      <li data-part="BackGlass">Back glass</li>
+    </ul>
+    <i class="leader" id="leader" aria-hidden="true"></i>
+  </div>
+  <figure class="still">
+    <img src="{{base}}media/still-apart.webp" width="1000" height="812" loading="lazy" alt="The phone taken apart into layers: back glass, charging coil, logic board and battery, titanium frame, heat spreader, display and cover glass.">
+  </figure>
+</section>
+
+<section class="chapter together" id="together" data-pin data-film="behind:behind:shut:front:end" data-film-at="0:0.068:0.364:0.5:0.591">
+  <div class="pin">
+    <div class="col beats">
+      <div class="beat" data-at="0:0.455">
+        <p class="display second">Nineteen parts out. Nineteen parts back.</p>
+        <p>Nothing was added and nothing is left over.</p>
+      </div>
+      <div class="beat" data-at="0.455:1">
+        <h2 class="display">Same phone. New hands.</h2>
+        <p>From here on an agent can do on your iPhone what you have been doing on this page.
+        Care to see it?</p>
+        <p class="actions" id="handover" hidden>
+          <button class="btn go" type="button" data-agent-start>Let the agent scroll</button>
+        </p>
+        <p class="fine" id="handover-note" hidden>It scrolls this page for you. Touch anything and it stops. The agent
+        on this page is a few lines of JavaScript; the real one works on your phone.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="chapter mirror" id="live-mirror" data-pin data-film="end" aria-labelledby="h-mirror">
+  <div class="pin">
+    <div class="col beats">
+      <div class="beat" data-at="0:0.2">
+        <h2 class="display" id="h-mirror">And you watch it work.</h2>
+        <p>New in version {{version}}, for iOS 27: <code>iphone-mcp mirror</code> shows your iPhone live as a
+        floating device on your desktop, in the frame of your model. The edge glows green while the agent
+        works, a capsule names the tool it is using, and a dot shows where it taps.</p>
+      </div>
+      <div class="beat" data-at="0.2:0.4">
+        <p class="display second">One click and it is orange: paused.</p>
+        <p>From that moment every iphone-mcp tool refuses, screenshots included, until you press
+        <em>Resume agent</em>.</p>
+        <p class="fine" id="try-pause" hidden>Try it: the capsule above the phone is the mirror's own, and it works.</p>
+      </div>
+      <div class="beat" data-at="0.4:0.6">
+        <p class="display second">Then take over.</p>
+        <p>Click, drag and type as on the phone. Side buttons, sound, clipboard, screenshots and recording are
+        in the tool bar.</p>
+        <pre class="cmd"><code>iphone-mcp mirror               <span class="note"># the iPhone floats on your desktop</span>
+iphone-mcp mirror --browser     <span class="note"># in a browser tab instead</span>
+iphone-mcp mirror --view-only   <span class="note"># watch only: no touch, no keys</span></code></pre>
+      </div>
+      <div class="beat" data-at="0.6:0.8">
+        <p class="display second">It is not Apple's iPhone Mirroring.</p>
+        <p>Apple does not offer that app in the EU. This mirror does not use, patch or unlock it: the picture
+        comes from the developer service behind Xcode's Device Hub, through pymobiledevice3. That is why it
+        works in the EU too.</p>
+      </div>
+      <div class="beat" data-at="0.8:1">
+        <p class="display second">What it needs.</p>
+        <p>It needs iOS 27 or later, Developer Mode, a trusted computer and a system that can decode
+        HEVC video. Nothing is installed on the iPhone. Tested on macOS with an iPhone 15 Pro Max. On Linux the
+        window and video decoding were tested, but not yet with an iPhone; Windows and other iPhone models are
+        untested. <a href="{{base}}docs/live-mirror/">Everything about the live mirror</a></p>
+      </div>
+    </div>
+    <!-- The capsule of the mirror, above the phone: it pauses the recording, the page's agent and the page's colour. -->
+    <div class="mcap" id="mcap" hidden>
+      <span class="capsule-dot" aria-hidden="true"></span>
+      <span class="mcap-text" id="mcap-text">agent · working</span>
+      <button class="capsule-btn" type="button" data-agent-toggle>Pause agent</button>
+    </div>
+  </div>
+  <figure class="still rec">
+    <video width="418" height="852" muted loop playsinline controls preload="none"
       poster="{{base}}media/mirror-poster.webp"
       aria-label="Recording of the live mirror: an iPhone 15 Pro Max floats on the desktop. Its edge glows green and dots show the taps while the agent calculates 128 × 42 = 5376 in the Calculator. Then the agent is paused and the edge glows orange.">
       <source src="{{base}}media/mirror.mp4" type="video/mp4">
     </video>
-    <figcaption>The live mirror, recorded. <span class="key go">Green</span> edge: the agent is working.
-    <span class="key pause">Orange</span>: you paused it.</figcaption>
+    <figcaption>The live mirror, recorded. Green edge: the agent is working. Orange: you paused it.</figcaption>
   </figure>
 </section>
 
-<section class="band" id="what-it-does" aria-labelledby="h-what">
-  <div class="band-head">
-    <p class="capsule"><span class="dot go" aria-hidden="true"></span>look → act → wait</p>
-    <h2 id="h-what">What the agent can do</h2>
-  </div>
-  <div class="split">
-    <div class="split-text">
-      <h3>It sees the screen</h3>
+<!-- The reference half: a document at reading size. On wide screens the phone stays beside it as the floating
+     mirror, its capsule keeps the place, and it steps aside where a table needs the whole width. -->
+<div class="ref">
+
+<section class="doc-sec" id="what-it-does" data-rail="what it does" data-in aria-labelledby="h-what">
+  <h2 class="display" id="h-what">First it looks. Then it acts. Then it waits.</h2>
+  <div class="trio">
+    <div>
+      <h3>It looks</h3>
       <p>Screenshots come scaled to iOS points, so every pixel the model sees is a coordinate it can tap.
       The UI tree turns the screen into compact text with labels and positions. That is faster, cheaper and
       more precise than pixels.</p>
-      <h3>It acts like a person</h3>
-      <p>Tap, double-tap, long-press, tap by text, swipe, scroll, drag and drop, pinch, type and paste. It
-      answers alerts and permission dialogs, waits for a text to appear instead of guessing delays, launches
-      apps by name and opens URLs and deep links. <code>iphone_batch</code> runs up to 50 steps in one call.</p>
-      <h3>It stays connected</h3>
-      <p>iphone-mcp picks the route itself: the encrypted Xcode tunnel over cable or Wi-Fi, then usbmux over
-      the cable. While an agent is connected the screen does not auto-lock, and no setting on the phone is
-      changed for that. If WebDriverAgent crashes, the next call restarts it and tries once more.</p>
     </div>
-    <figure class="shot">
-      <video class="loop" width="960" height="600" muted loop playsinline controls preload="none"
-        poster="{{base}}media/demo-poster.webp"
-        aria-label="Recorded on a real iPhone 15 Pro Max: the agent opens the Calculator, reads the keys with iphone_ui_tree and taps 128 × 42 = 5376.">
-        <source src="{{base}}media/demo.mp4" type="video/mp4">
-      </video>
-      <figcaption>Recorded on a real iPhone 15 Pro Max over Wi-Fi. Every frame is a screenshot taken through
-      iphone-mcp.</figcaption>
-    </figure>
+    <div>
+      <h3>It acts</h3>
+      <p>Tap, double-tap, long-press, tap by text, swipe, scroll, drag and drop, pinch, type and paste. It
+      answers alerts and permission dialogs, launches apps by name and opens URLs and deep links.
+      <code>iphone_batch</code> runs up to 50 steps in one call.</p>
+    </div>
+    <div>
+      <h3>It waits</h3>
+      <p>It waits for a text to appear instead of guessing delays. While an agent is connected the screen does
+      not auto-lock. If WebDriverAgent crashes, the next call restarts it and tries once more.</p>
+    </div>
   </div>
+  <figure class="clip">
+    <video class="loop" width="960" height="600" muted loop playsinline controls preload="none"
+      poster="{{base}}media/demo-poster.webp"
+      aria-label="Recorded on a real iPhone 15 Pro Max: the agent opens the Calculator, reads the keys with iphone_ui_tree and taps 128 × 42 = 5376.">
+      <source src="{{base}}media/demo.mp4" type="video/mp4">
+    </video>
+    <figcaption>Recorded on a real iPhone 15 Pro Max over Wi-Fi. Every frame is a screenshot taken through
+    iphone-mcp.</figcaption>
+  </figure>
   <details class="ledger">
     <summary>All tools the agent gets</summary>
     {{tools_table}}
@@ -76,13 +256,10 @@ claude mcp add iphone -s user -- uvx iphone-mcp</code></pre>
   </details>
 </section>
 
-<section class="band" id="quick-start" aria-labelledby="h-start">
-  <div class="band-head">
-    <p class="capsule"><span class="dot go" aria-hidden="true"></span>four steps</p>
-    <h2 id="h-start">Quick start</h2>
-    <p>You need <a href="https://docs.astral.sh/uv/">uv</a>, an iPhone with an Apple ID, and a Mac with Xcode.
-    A free Apple ID works; its signature lasts 7 days, then you run <code>setup</code> again.</p>
-  </div>
+<section class="doc-sec" id="quick-start" data-rail="quick start" data-in aria-labelledby="h-start">
+  <h2 class="display" id="h-start">Four steps. The first one is a cable.</h2>
+  <p class="intro">You need <a href="https://docs.astral.sh/uv/">uv</a>, an iPhone with an Apple ID, and a Mac with
+  Xcode. A free Apple ID works; its signature lasts 7 days, then you run <code>setup</code> again.</p>
   <ol class="steps">
     <li>
       <h3>Prepare the iPhone, once</h3>
@@ -123,52 +300,11 @@ tool_timeout_sec = 180   # starting the agent can take a minute</code></pre>
   to update · <a href="{{base}}docs/troubleshooting/">Troubleshooting</a></p>
 </section>
 
-<section class="band mirror" id="live-mirror" aria-labelledby="h-mirror">
-  <div class="band-head">
-    <p class="capsule"><span class="dot pause" aria-hidden="true"></span>new in 1.6.0 · needs iOS 27</p>
-    <h2 id="h-mirror">Watch live, pause with one click, take over</h2>
-  </div>
-  <div class="split reverse">
-    <figure class="shot plain">
-      <img src="{{base}}media/mirror-states.webp" width="1120" height="1143" loading="lazy" decoding="async"
-        alt="Left: the agent is working, green edge, a dot marks its tap on the 4. Right: the agent is paused, orange edge and the button Resume agent.">
-    </figure>
-    <div class="split-text">
-      <p><code>iphone-mcp mirror</code> shows your iPhone live as a floating device on your desktop, in the
-      frame of your model. There is no window around it.</p>
-      <pre class="cmd"><code>iphone-mcp mirror               # the iPhone floats on your desktop
-iphone-mcp mirror --browser     # in a browser tab instead
-iphone-mcp mirror --view-only   # watch only: no touch, no keys</code></pre>
-      <p class="note">Not installed, only used through <code>uvx</code>? Then it is
-      <code>uvx iphone-mcp mirror</code>.</p>
-      <ul class="plainlist">
-        <li><strong>Watch the agent.</strong> The edge glows green while it works. A capsule names the tool it
-        is using, and a dot shows where it taps.</li>
-        <li><strong>Pause it.</strong> From that moment every iphone-mcp tool refuses, screenshots included,
-        until you press <em>Resume agent</em>. The edge glows orange.</li>
-        <li><strong>Take over.</strong> Click, drag and type as on the phone. Side buttons, sound, clipboard,
-        screenshots and recording are in the tool bar.</li>
-      </ul>
-      <p><strong>It is not Apple's iPhone Mirroring.</strong> Apple does not offer that app in the EU. This
-      mirror does not use, patch or unlock it: the picture comes from the developer service behind Xcode's
-      Device Hub, through pymobiledevice3. That is why it works in the EU too.</p>
-      <p class="note">Needs iOS 27 or later, Developer Mode, a trusted computer and a system that can decode
-      HEVC video. Nothing is installed on the iPhone. Tested on macOS with an iPhone 15 Pro Max. On Linux
-      the window and video decoding were tested, but not yet with an iPhone; Windows and other iPhone models
-      are untested.
-      <a href="{{base}}docs/live-mirror/">Everything about the live mirror</a></p>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="platforms" aria-labelledby="h-platforms">
-  <div class="band-head">
-    <p class="capsule"><span class="dot go" aria-hidden="true"></span>macOS · Linux · Windows</p>
-    <h2 id="h-platforms">What works where</h2>
-    <p>Everything except <em>building</em> WebDriverAgent works without a Mac. On Linux and Windows you sign
-    Appium's prebuilt app with your Apple ID, and iphone-mcp starts it through pymobiledevice3's root-free
-    tunnel (iOS 17.4 or later).</p>
-  </div>
+<section class="doc-sec" id="platforms" data-rail="what works where" data-in aria-labelledby="h-platforms">
+  <h2 class="display" id="h-platforms">What works where.</h2>
+  <p class="intro">Everything except <em>building</em> WebDriverAgent works without a Mac. On Linux and Windows you
+  sign Appium's prebuilt app with your Apple ID, and iphone-mcp starts it through pymobiledevice3's root-free
+  tunnel (iOS 17.4 or later).</p>
   {{platform_table}}
   <details class="ledger">
     <summary>Which setups have actually been tested</summary>
@@ -179,12 +315,12 @@ iphone-mcp mirror --view-only   # watch only: no touch, no keys</code></pre>
   </details>
 </section>
 
-<section class="band" id="limits" aria-labelledby="h-limits">
-  <div class="band-head">
-    <p class="capsule"><span class="dot pause" aria-hidden="true"></span>read before you start</p>
-    <h2 id="h-limits">What it does not do</h2>
-  </div>
+<section class="doc-sec" id="limits" data-rail="the small print" data-in aria-labelledby="h-limits">
+  <h2 class="display" id="h-limits">The small print, in large print.</h2>
   <ul class="limits">
+    <li><strong>It is not a sandbox.</strong> The agent works on your real phone with your accounts, messages
+    and payment methods. The server tells it to ask before sending messages, buying, paying, deleting data or
+    changing account and security settings, but you should watch and keep your client's tool approvals on.</li>
     <li><strong>It needs an iPhone you own.</strong> There is no device cloud, no hundreds of models, no large
     parallel test runs and no dashboards. One server controls one iPhone.</li>
     <li><strong>WebDriverAgent has to be signed.</strong> Either a Mac with Xcode builds and signs it, or you
@@ -194,22 +330,24 @@ iphone-mcp mirror --view-only   # watch only: no touch, no keys</code></pre>
     and 27.3. iOS 17 and 18, real Linux and Windows hosts starting WebDriverAgent, and two iPhones at once
     have not been tested yet.</li>
     <li><strong>It does not enter your passcode.</strong> The agent can wake the screen; you unlock it.
-    Auto-unlock exists for test devices, is off by default and is experimental.</li>
+    iphone-mcp never types passwords. Auto-unlock exists for test devices, is off by default and is
+    experimental.</li>
     <li><strong>The live mirror needs iOS 27.</strong> iOS decides when the screen is shared: during a phone
     call, or while an app uses the camera or microphone, the mirror cannot start.</li>
-    <li><strong>It is not a sandbox.</strong> The agent works on your real phone with your accounts. The
-    server tells it to ask before anything with real-world effect, but you should watch and keep your
-    client's tool approvals on.</li>
+    <li><strong>Port 8100 is open while it runs.</strong> WebDriverAgent listens on port 8100 on the iPhone
+    without authentication. Use trusted networks only and stop it when you are done. For access from outside,
+    use <a href="{{base}}docs/remote-access/">remote access</a> behind Tailscale or Cloudflare Tunnel, never
+    port 8100 itself.</li>
   </ul>
+  <p class="more"><a href="{{base}}docs/safety/">Safety, in full</a> ·
+  <a href="{{base}}docs/security/">Threat model and trust boundaries</a> ·
+  <a href="{{base}}docs/teams/">Admin policy, company sign-in and audit log for teams</a></p>
 </section>
 
-<section class="band" id="cost" aria-labelledby="h-cost">
-  <div class="band-head">
-    <p class="capsule"><span class="dot go" aria-hidden="true"></span>free, and it stays free</p>
-    <h2 id="h-cost">Your own iPhone instead of a rented one</h2>
-    <p>Device clouds rent real iPhones for automation. They are built for large test suites; iphone-mcp is
-    built for an agent working on the phone you actually use.</p>
-  </div>
+<section class="doc-sec" id="cost" data-rail="what it costs" data-aside data-in aria-labelledby="h-cost">
+  <h2 class="display" id="h-cost">Free. And it stays free.</h2>
+  <p class="intro">Device clouds rent real iPhones for automation. They are built for large test suites; iphone-mcp
+  is built for an agent working on the phone you actually use.</p>
   {{cost_table}}
   <p class="note">Prices per parallel session or per use, as the vendors published them on 3 December 2026.
   The cloud farms offer hundreds of device models and large parallel test runs, which iphone-mcp does not.
@@ -217,46 +355,36 @@ iphone-mcp mirror --view-only   # watch only: no touch, no keys</code></pre>
   mobile-mcp, appium-mcp and Appium.</p>
 </section>
 
-<section class="band" id="safety" aria-labelledby="h-safety">
-  <div class="band-head">
-    <p class="capsule"><span class="dot pause" aria-hidden="true"></span>your real phone</p>
-    <h2 id="h-safety">Safety</h2>
-  </div>
-  <div class="cols">
-    <p>This gives an AI agent hands on your real phone, with your accounts, messages and payment methods. The
-    server tells the agent to ask before sending messages, buying, paying, deleting data or changing account
-    and security settings. iphone-mcp never types passwords.</p>
-    <p>While WebDriverAgent runs, it listens on port 8100 on the iPhone without authentication. Use trusted
-    networks only and stop it when you are done. For access from outside, use
-    <a href="{{base}}docs/remote-access/">remote access</a> behind Tailscale or Cloudflare Tunnel, never
-    port 8100 itself.</p>
-  </div>
-  <p class="more"><a href="{{base}}docs/safety/">Safety</a> ·
-  <a href="{{base}}docs/security/">Threat model and trust boundaries</a> ·
-  <a href="{{base}}docs/teams/">Admin policy, company sign-in and audit log for teams</a></p>
-</section>
-
-<section class="band" id="faq" aria-labelledby="h-faq">
-  <div class="band-head">
-    <h2 id="h-faq">Questions</h2>
-  </div>
+<section class="doc-sec" id="faq" data-rail="questions" data-in aria-labelledby="h-faq">
+  <h2 class="display" id="h-faq">Questions.</h2>
   <div class="faq">{{faq}}</div>
 </section>
 
-<section class="band support" id="support" aria-labelledby="h-support">
-  <div class="band-head">
-    <h2 id="h-support">Support the project</h2>
-  </div>
-  <div class="cols">
-    <p>iphone-mcp is free and open source, and it stays that way. If it saves you time or a subscription, you
-    can support its development through GitHub Sponsors. Sponsoring unlocks nothing in the software: no paid
-    features, no early builds. It pays for testing on more iPhones and iOS versions, and for quick fixes when
-    a new iOS release breaks something.</p>
+</div>
+
+<section class="coda" id="support" data-film="end" aria-labelledby="h-end">
+  <div class="col">
+    <h2 class="display" id="h-end">So, who scrolled this page?</h2>
+    <p class="tally" id="tally" hidden><span class="tally-you"><b id="tally-you">100</b> % you</span>
+    <span class="tally-agent"><b id="tally-agent">0</b> % the agent</span></p>
+    <p class="lede">On your iPhone, the split is yours to decide.</p>
+    <p class="apart-self" id="apart-self" hidden>
+      <label for="apart-range">Take the phone apart yourself</label>
+      <input id="apart-range" type="range" min="0" max="100" value="0" step="1">
+    </p>
+    <pre class="cmd"><code>uvx iphone-mcp doctor
+uvx iphone-mcp setup
+claude mcp add iphone -s user -- uvx iphone-mcp</code></pre>
     <p class="actions">
-      <a class="btn primary" href="{{sponsor}}">Sponsor on GitHub</a>
+      <a class="btn primary" href="{{base}}docs/quick-start/">Read the quick start</a>
       <a class="btn" href="{{repo}}">Star it on GitHub</a>
       <a class="btn" href="{{pypi}}">iphone-mcp on PyPI</a>
+      <button class="btn go" type="button" data-agent-restart hidden>Let the agent scroll it again</button>
     </p>
+    <p class="fine">iphone-mcp is free and open source, and it stays that way. If it saves you time or a
+    subscription, you can <a href="{{sponsor}}">support its development through GitHub Sponsors</a>. Sponsoring
+    unlocks nothing in the software: no paid features, no early builds. It pays for testing on more iPhones and
+    iOS versions, and for quick fixes when a new iOS release breaks something.</p>
   </div>
 </section>
 

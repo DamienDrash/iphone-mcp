@@ -6,3 +6,10 @@ path = "**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Damien Frigewski and iphone-mcp contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# The typeface of the website: Recursive, latin subset, with its licence text beside it.
+[[annotations]]
+path = "site/static/fonts/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2020 The Recursive Project Authors (https://github.com/arrowtype/recursive)"
+SPDX-License-Identifier = "OFL-1.1"
