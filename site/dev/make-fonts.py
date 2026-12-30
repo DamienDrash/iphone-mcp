@@ -18,10 +18,9 @@ little punctuation. Characters the font never had (Cyrillic, CJK, symbols) fall 
 
 import argparse
 import glob
-import html
 import io
 import os
-import re
+from html.parser import HTMLParser
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
@@ -30,6 +29,25 @@ from fontTools.varLib import instancer
 FEATURES = ["kern", "liga", "calt", "rvrn", "ccmp", "locl", "mark", "mkmk", "rlig", "frac", "sups", "case"]
 PUNCTUATION = [0xA0, 0xA9, 0xB7, 0xD7, 0xE9, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026, 0x2191]
 HEADING_WEIGHT = 790
+
+
+class PageText(HTMLParser):
+    """Collects the characters a page shows: its text without markup, scripts and styles."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.chars = set()
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        self.hidden += tag in ("script", "style")
+
+    def handle_endtag(self, tag):
+        self.hidden -= tag in ("script", "style")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.chars |= {ord(c) for c in data}
 
 
 def cut(src, out, unicodes, limits):
@@ -59,8 +77,11 @@ def main():
     cmap = set(TTFont(a.source).getBestCmap())
     used = set()
     for path in glob.glob(os.path.join(a.pages, "**", "*.html"), recursive=True):
-        text = re.sub(r"<script.*?</script>|<style.*?</style>", "", open(path, encoding="utf-8").read(), flags=re.S)
-        used |= {ord(c) for c in html.unescape(re.sub(r"<[^>]+>", "", text))}
+        page = PageText()
+        with open(path, encoding="utf-8") as f:
+            page.feed(f.read())
+        page.close()
+        used |= page.chars
     arrows = [0x2190, 0x2192, 0x2193, 0x20AC, 0x2022, 0x2212, 0x2713]
     text = sorted((set(range(0x20, 0x7F)) | set(range(0xA0, 0x100)) | used | set(PUNCTUATION) | set(arrows)) & cmap)
     heading = sorted((set(range(0x20, 0x7F)) | set(PUNCTUATION)) & cmap)
