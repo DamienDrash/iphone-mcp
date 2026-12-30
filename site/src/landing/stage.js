@@ -44,6 +44,7 @@ export function createStage({ film, mobile, base }) {
             return { el, a, b, o: -1, part: el.dataset.part, head: el.firstElementChild };
           }),
           lights: $$('[data-lights] li', s),
+          foot: Math.min(vh, ($('.pin', s) || s).offsetHeight),      // the copy hangs from the pin, which stays short
           copy: Math.max(0, ...$$('[data-at]', s).map((el) => el.offsetHeight)) || ($('.col', s) || s).offsetHeight,
         });
       } else stops.push([top, keys[0]]);
@@ -95,9 +96,10 @@ export function createStage({ film, mobile, base }) {
   // 1 where the whole phone is in the picture, 0 in the close-ups, which have to fill the window
   const near = (a, b) => smooth((cur - a) / Math.max(1, b - a));
   const whole = () => 1 - near(0, K.keys * 0.7) + near(K.port, K.apart) * (1 - near(K.lift2, K.board)) + near(K.board, K.behind);
-  // narrow screens: the height between the header and the tallest copy of the scene (browser bars make it short)
+  // narrow screens: the height between the header and the tallest copy of the scene (browser bars make it short,
+  // and when they fold away the window grows but the copy stays where it was)
   function room(y) {
-    const of = (p) => Math.max(130, vh - p.copy - 30 - topH - 34);
+    const of = (p) => Math.max(130, p.foot - p.copy - 30 - topH - 34);
     let k = 0;
     while (k < pins.length - 1 && y > pins[k].y1) k++;
     if (!k || y >= pins[k].y0) return of(pins[k]);
