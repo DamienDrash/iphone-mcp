@@ -3,8 +3,8 @@
   SPDX-FileCopyrightText: 2026 Damien Frigewski and iphone-mcp contributors
   SPDX-License-Identifier: GPL-3.0-or-later
   -->
-  <rect width="64" height="64" rx="14" fill="#0b1020"/>
-  <rect x="18" y="7" width="28" height="50" rx="8" fill="#141a3a" stroke="#34d399" stroke-width="3.5"/>
-  <circle cx="32" cy="38" r="5.5" fill="none" stroke="#34d399" stroke-width="3"/>
-  <rect x="27" y="12.5" width="10" height="3" rx="1.5" fill="#7c5cff"/>
+  <rect width="64" height="64" rx="14" fill="#0b0b0d"/>
+  <rect x="18" y="7" width="28" height="50" rx="8" fill="#151518" stroke="#62d26f" stroke-width="3.5"/>
+  <circle cx="32" cy="38" r="5.5" fill="none" stroke="#62d26f" stroke-width="3"/>
+  <rect x="27" y="12.5" width="10" height="3" rx="1.5" fill="#f2ecdf"/>
 </svg>

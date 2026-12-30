@@ -30,6 +30,13 @@ mkdir -p /tmp/site && ln -sfn "$PWD/site/_build" /tmp/site/iphone-mcp
 python3 -m http.server 8000 --directory /tmp/site      # http://localhost:8000/iphone-mcp/
 ```
 
+The landing page is a scroll-driven film: its text is the plain HTML of `site/pages/index.html`, its look is
+`site/static/landing.css` on top of `site/static/site.css`, and its script is `site/static/landing.js`, a bundle of
+`site/src/landing/*.js`. After changing the script source run `site/dev/build-js.sh` (needs Node.js) and commit the
+bundle with it; the site build itself still needs nothing but uv. How the film frames in `site/media/film`, the
+other pictures and the social picture are made is written down in `site/dev/README.md`. The typeface is Recursive
+(SIL OFL 1.1, `site/static/fonts`, licence text also in `LICENSES/`).
+
 The build stops with a message when a README section or a docs file has no page yet, when a link or anchor
 leads nowhere, or when a command on the landing page is no longer in the README; which section goes on which
 page is the list `GROUPS` in `site/build.py`. The pull request check *Pages* runs the same build, and a push to
